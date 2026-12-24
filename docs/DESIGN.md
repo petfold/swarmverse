@@ -664,11 +664,12 @@ Then the reader files the present facts in a fresh OntoDAG store:
 | Fact | Filed as |
 |---|---|
 | Where an entity is | `in(<place>)` |
-| Its position | `frame(<place>)` with `east(...)`, `north(...)`, `up(...)` |
+| Its position | `frame(<place>)` with `east(...)`, `north(...)`, `up(...)`, or with `geo(...)` over the Earth (§4.6) |
 | Whose it is | `of(<owner>)` |
 | What it is and can do | `entity`, `place`, `acts`, `can-move`, `can-own` and the like |
 | The role it holds | `guest(<place>)`, `steward(<place>)` or `visitor(<place>)` |
 | Where a door leads | `door` and `to(<place>)` (§7.8) |
+| What the reader could not read | `unread(<place>)` on the log or the request, `doubt(<place>)` on what it puts in doubt (§9) |
 
 A position names its frame. This answers §4.3 and goes one step further:
 with rooms inside a house, `in(house)` with `east(0m..5m)` would still mix
