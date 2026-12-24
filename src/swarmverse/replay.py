@@ -288,11 +288,14 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     ops = {env.event_hash(): ev.parse(env.inline) for env in ordered}
     authors = {env.event_hash(): env.author for env in ordered}
     state = State(place=place, unread=set(unread))
-    state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
     for made in ops.values():
         if made is not None and made["op"] == ev.MAKE:
             record = ev.founding_of(made)
             state.records[record.entity_id()] = record
+    late = _late_twins(place, ordered, ops, unbroken, stopped, state.records)
+    if late:
+        unbroken, stopped = _unbroken([env for env in ordered if env.event_hash() not in late])
+    state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
     # A record names a key; only the key's own signature shows that its
     # holder agreed. It agrees by signing for the entity as its own: its
     # making, a request, a move, a leaving or a door.
@@ -318,8 +321,10 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         op = ops[env.event_hash()]
         kind = op["op"] if op is not None else None
         stood = env.event_hash() not in whole and state.standing(env.author)
-        if env.event_hash() not in unbroken:
-            reason: str | None = stopped[env.author][1]
+        if env.event_hash() in late:
+            reason: str | None = "signed after the owner's removal"
+        elif env.event_hash() not in unbroken:
+            reason = stopped[env.author][1]
         elif _barred(state.bars, env):
             reason = "signed after the owner's removal"
         elif op is None:
@@ -424,6 +429,53 @@ def _unbroken(events: list[Envelope]) -> tuple[set[str], dict[str, tuple[int, st
             unbroken.add(previous)
             seq += 1
     return unbroken, stopped
+
+
+def _late_twins(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | None],
+                unbroken: set[str], stopped: dict[str, tuple[int, str]],
+                records: dict[str, Founding]) -> set[str]:
+    """Rule 5 against the fork rule: the hashes of the second events that a
+    removed key signed, after its removal, under numbers that the removal
+    accepts.
+
+    Two events with one number end a log at that number. So one who was
+    removed could sign a twin of an old event and undo what the owner had
+    accepted: a steward's yes, and with it the guest that it let in. The
+    owner's removal points at what the owner had read. Of two events with
+    one number, the one in the removal's past stands and the other is left
+    out. If both are in its past, or neither, the fork stands as before."""
+    owner = records.get(place.owner)
+    forked = {author: seq for author, (seq, why) in stopped.items() if why == FORKED}
+    if owner is None or owner.key is None or not forked:
+        return set()
+    by_hash = {env.event_hash(): env for env in ordered}
+    late: set[str] = set()
+    for env in ordered:
+        op = ops[env.event_hash()]
+        if (env.author != owner.key or env.event_hash() not in unbroken or op is None
+                or op["op"] != ev.REMOVE or op["last"] is None):
+            continue
+        removed = records.get(op["entity"])
+        if removed is None or removed.key not in forked or removed.key == owner.key:
+            continue
+        key: str = removed.key
+        if forked[key] > op["last"]:
+            continue                            # above what the owner accepts: shut out anyway
+        past, todo = {env.event_hash()}, [env.event_hash()]
+        while todo:
+            for ref in by_hash[todo.pop()].refs:
+                if ref in by_hash and ref not in past:
+                    past.add(ref)
+                    todo.append(ref)
+        numbered: dict[int, list[str]] = {}
+        for other in ordered:
+            if other.author == key and other.seq <= op["last"]:
+                numbered.setdefault(other.seq, []).append(other.event_hash())
+        for twins in numbered.values():
+            read = [twin for twin in twins if twin in past]
+            if len(twins) > 1 and len(read) == 1:
+                late.update(twin for twin in twins if twin not in past)
+    return late
 
 
 def _not_read(request: str, authors: dict[str, str], unbroken: set[str],

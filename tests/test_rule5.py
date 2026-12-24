@@ -362,3 +362,64 @@ def test_the_owner_can_take_back_a_removal_that_came_before_the_removed_showed_u
     assert state.roles == {B: "guest"} and B in state.inside
     assert state.bars == {BOB_ADDRESS: [(0, 2)]} and state.out == set()
     assert reasons(state) == [RULE_5]                     # only his first, shut-out making
+
+
+def test_a_removed_steward_cannot_undo_his_yes_by_signing_a_twin_of_it() -> None:
+    """Bob, a steward, let Carol in. Alice removes Bob and accepts his
+    events up to the newest. Bob then signs a second event with the number
+    of his yes. Two events with one number would end his log there, and
+    Carol with her lamp would be out. But Alice's removal points at the
+    yes that she had read, so that one stands and the twin is left out."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import sign_envelope
+
+    lamp = Founding(maker=CAROL_ADDRESS, name="lamp")
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="steward"))
+    scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(C))
+    yes = scene.write(BOB_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    scene.write(CAROL_KEY, HALL, events.make(lamp, owner=C))
+    scene.write(CAROL_KEY, HALL, events.move(lamp.entity_id(), at=SPOT))
+    removal = remove_bob(scene)
+    before = scene.replay(HALL)
+    assert before.refusals == [] and C in before.inside
+    bobs = [env for env in scene.events(HALL) if env.author == BOB_ADDRESS]
+    twin = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=BOB_ADDRESS, seq=yes.seq, kind=EventKind.CONTROL,
+        refs=tuple(sorted((bobs[yes.seq - 2].event_hash(), removal.event_hash()))),
+        inline=events.encode(events.leave(B))), BOB_KEY)
+    after = replay(HALL, [*scene.events(HALL), twin])
+    assert [(refusal.event, refusal.reason) for refusal in after.refusals] == [
+        (twin.event_hash(), RULE_5)]
+    assert C in after.inside and lamp.entity_id() in after.inside
+    assert after.roles == before.roles
+    assert file([after]).root == file([before]).root
+
+
+def test_a_fork_that_the_owner_had_read_still_ends_the_log() -> None:
+    """Bob signs two events with one number before Alice removes him, and
+    Alice has read both. Her removal cannot say which stands, so the fork
+    ends his log at that number, as for anybody."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import sign_envelope
+
+    from swarmverse.replay import FORKED
+
+    scene = with_bob("steward")
+    bobs = [env for env in scene.events(HALL) if env.author == BOB_ADDRESS]
+    twin = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=BOB_ADDRESS, seq=bobs[-1].seq, kind=EventKind.CONTROL,
+        refs=(bobs[-2].event_hash(),), inline=events.encode(events.leave(B))), BOB_KEY)
+    read = [*scene.events(HALL), twin]
+    last = [env for env in read if env.author == ALICE_ADDRESS][-1]
+    removal = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=ALICE_ADDRESS, seq=last.seq + 1,
+        kind=EventKind.CONTROL,
+        refs=tuple(sorted((last.event_hash(), bobs[-1].event_hash(), twin.event_hash()))),
+        inline=events.encode(events.remove(B, last=bobs[-1].seq))), ALICE_KEY)
+    state = replay(HALL, [*read, removal])
+    assert sorted(refusal.reason for refusal in state.refusals) == [FORKED, FORKED]
+    assert KETTLE_ID not in state.inside

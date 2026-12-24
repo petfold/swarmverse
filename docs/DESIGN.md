@@ -783,6 +783,13 @@ steward goes on giving out roles.
   is nobody to hold a role. The owner's word still lets them back: they
   make themselves known and ask.
 - **Of two removals in a row, the lower number holds.**
+- **A twin signed after the removal undoes nothing.** Two events with one
+  number end a log at that number (§7.5). So a removed steward could sign
+  a second event under the number of an old yes, and the guest whom that
+  yes let in would be out. The owner's removal points at what the owner
+  had read. Of two events with one number, the one in the removal's past
+  stands and the other is left out. If the owner had read both, or
+  neither, the fork ends the log as before.
 - **An accepted event can still fall after the removal** in the merged
   order, if the owner named it without pointing at it. It finds its author
   with no standing and does nothing.
