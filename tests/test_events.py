@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from cast import ALICE, BENCH
+from cast import ALICE, BENCH, HALL
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -29,12 +29,15 @@ EVERY_KIND = [
     events.give(ALICE_ID, "steward"),
     events.withdraw(ALICE_ID),
     events.destroy(BENCH_ID),
+    events.link(BENCH_ID, HALL),
+    events.link(BENCH_ID, None),
 ]
 
 
-def test_the_kinds_are_the_nine_of_the_roadmap() -> None:
+def test_the_kinds_of_event_are_ten() -> None:
     assert sorted(events.FIELDS) == [
-        "accept", "ask", "destroy", "give", "leave", "make", "move", "remove", "withdraw",
+        "accept", "ask", "destroy", "give", "leave", "link", "make", "move", "remove",
+        "withdraw",
     ]
     assert {op["op"] for op in EVERY_KIND} == set(events.FIELDS)
 
@@ -150,3 +153,22 @@ def test_parse_never_raises_on_json(value: object) -> None:
         return
     op = parse(inline)
     assert op is None or op == value
+
+
+def test_a_link_carries_the_founding_record_of_the_place_it_leads_to() -> None:
+    op = parse(encode(events.link(BENCH_ID, HALL)))
+    assert op is not None and events.place_of(op) == HALL
+    assert events.place_of(events.link(BENCH_ID, None)) is None
+
+
+@pytest.mark.parametrize("to", [
+    {}, "hall", 7, {"place": {}}, {**HALL.to_json(), "rules": "1"},
+    {**HALL.to_json(), "frame": "moon"}, {**HALL.to_json(), "extra": 1},
+])
+def test_a_link_to_no_founding_record_is_no_event(to: object) -> None:
+    with pytest.raises(EventError):
+        encode({"op": "link", "entity": BENCH_ID, "to": to})
+    spelt = json.dumps({"entity": BENCH_ID, "op": "link", "to": to},
+                       separators=(",", ":"), sort_keys=True).encode()
+    assert parse(spelt) is None
+

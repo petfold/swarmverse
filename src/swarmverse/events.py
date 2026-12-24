@@ -12,6 +12,7 @@ is a small JSON object, carried inline:
     give      this entity holds this role from now on
     withdraw  this entity holds no role from now on
     destroy   this entity is no more
+    link      this thing is a door, and leads to that place
 
 The functions below build these objects. `encode` gives the bytes that an
 author signs, and `parse` reads bytes that a stranger signed. `parse` checks
@@ -25,10 +26,10 @@ from typing import Any
 from ucomm.encoding import canonical_bytes
 
 from .entity import Founding, FoundingError, is_id
-from .place import ROLES
+from .place import ROLES, PlaceError, PlaceFounding
 
 MAKE, ASK, ACCEPT, MOVE, LEAVE = "make", "ask", "accept", "move", "leave"
-REMOVE, GIVE, WITHDRAW, DESTROY = "remove", "give", "withdraw", "destroy"
+REMOVE, GIVE, WITHDRAW, DESTROY, LINK = "remove", "give", "withdraw", "destroy", "link"
 
 # The fields of each kind of event, beside "op".
 FIELDS: dict[str, tuple[str, ...]] = {
@@ -41,6 +42,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     GIVE: ("entity", "role"),
     WITHDRAW: ("entity",),
     DESTROY: ("entity",),
+    LINK: ("entity", "to"),
 }
 
 MAX_BYTES = 2048        # an event is small: the largest holds one founding record
@@ -102,6 +104,20 @@ def withdraw(entity: str) -> Op:
 def destroy(entity: str) -> Op:
     """`entity` is no more. Only its owner's signature makes this count."""
     return _checked({"op": DESTROY, "entity": entity})
+
+
+def link(entity: str, to: PlaceFounding | None) -> Op:
+    """`entity`, a thing in the place, is a door that leads to the place whose
+    founding record is `to`. With None it leads nowhere any more. A door
+    gives no consent: whoever goes through it enters the other place under
+    that place's own rules."""
+    return _checked({"op": LINK, "entity": entity,
+                     "to": None if to is None else to.to_json()})
+
+
+def place_of(op: Op) -> PlaceFounding | None:
+    """The founding record of the place that a `link` event leads to."""
+    return None if op["to"] is None else PlaceFounding.from_json(op["to"])
 
 
 def encode(op: Op) -> bytes:
@@ -204,6 +220,15 @@ def _check_role(kind: str, value: object) -> None:
         raise EventError(f"{kind}: role must be one of {', '.join(sorted(ROLES))}")
 
 
+def _check_to(kind: str, value: object) -> None:
+    if value is None:
+        return
+    try:
+        PlaceFounding.from_json(value)
+    except (PlaceError, FoundingError) as exc:
+        raise EventError(f"{kind}: {exc}") from exc
+
+
 def _check_last(kind: str, value: object) -> None:
     if value is None:
         return
@@ -219,4 +244,5 @@ _CHECKS = {
     "at": _check_at,
     "role": _check_role,
     "last": _check_last,
+    "to": _check_to,
 }

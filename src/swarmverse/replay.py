@@ -64,9 +64,10 @@ class State:
     its owner's keeping, or simply outside if it has no owner (section
     7.1). `roles` maps the id of an entity to the role it holds. `asks`
     holds the requests to enter that wait for an answer, by the hash of the
-    asking event. `destroyed` holds the ids of the entities that are no
-    more. `records` holds every founding record that the place's events
-    carry, by id, whether or not its making counted.
+    asking event. `links` maps the id of each door in the place to the
+    founding record of the place it leads to. `destroyed` holds the ids of
+    the entities that are no more. `records` holds every founding record
+    that the place's events carry, by id, whether or not its making counted.
 
     `bars` holds, for each key that the owner has removed, the stretches of
     its log that do not count (rule 5): a pair (after, until) shuts out the
@@ -80,6 +81,7 @@ class State:
     inside: dict[str, Position | None] = field(default_factory=dict)
     roles: dict[str, str] = field(default_factory=dict)
     asks: dict[str, Ask] = field(default_factory=dict)
+    links: dict[str, PlaceFounding] = field(default_factory=dict)
     destroyed: set[str] = field(default_factory=set)
     records: dict[str, Founding] = field(default_factory=dict)
     bars: dict[str, list[tuple[int, int | None]]] = field(default_factory=dict)
@@ -455,7 +457,7 @@ def _leave(state: State, env: Envelope, op: Op) -> str | None:
         return "the author does not act for this entity"
     if state.landbound(entity):
         return "a thing with no owner of its own has no home to go to"
-    del state.inside[entity]
+    _out(state, entity)
     return None
 
 
@@ -511,6 +513,12 @@ def _above(state: State, author: str, entity: str) -> str | None:
     return None
 
 
+def _out(state: State, entity: str) -> None:
+    """`entity` is no longer in the place. A door that goes leads nowhere."""
+    state.inside.pop(entity, None)
+    state.links.pop(entity, None)
+
+
 def _forget_asks(state: State, entity: str) -> None:
     for asked in [key for key, ask in state.asks.items() if ask.entity == entity]:
         del state.asks[asked]
@@ -533,7 +541,7 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
             return "this entity is not in the place"
         if state.landbound(entity):
             return "a thing with no owner of its own has no home to go to"
-        del state.inside[entity]
+        _out(state, entity)
         _forget_asks(state, entity)
         return None
     key = record.key
@@ -545,7 +553,7 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
     # take out again: otherwise those things would be trapped (rule 4).
     gone = {known for known in state.known if state.first_key(known) == key}
     for known in gone:
-        state.inside.pop(known, None)
+        _out(state, known)
         state.roles.pop(known, None)
     for asked in [key for key, ask in state.asks.items()
                   if ask.author == key or ask.entity in gone]:
@@ -569,10 +577,36 @@ def _destroy(state: State, env: Envelope, op: Op) -> str | None:
     if any(other.owner == entity for other in state.known.values()):
         return "this entity still owns something"
     del state.known[entity]
-    state.inside.pop(entity, None)
+    _out(state, entity)
     state.roles.pop(entity, None)
     _forget_asks(state, entity)
     state.destroyed.add(entity)
+    return None
+
+
+def _link(state: State, env: Envelope, op: Op) -> str | None:
+    """A door: a thing in the place that leads to another place (section
+    4.2). Whoever may move the thing here says where it leads."""
+    entity = op["entity"]
+    if not state.founded:
+        return "the place is not founded"
+    if entity not in state.inside:
+        return "this entity is not in the place"
+    if not state.acts_for(env.author, entity):
+        return "the author does not act for this entity"
+    if not state.may(env.author, MOVE):
+        return "the author's role does not let it bring or move things here"
+    if state.known[entity].founding.acts:
+        return "a door is a thing, and this entity acts"
+    target = ev.place_of(op)
+    if target is None:
+        if entity not in state.links:
+            return "this entity leads nowhere"
+        del state.links[entity]
+    elif target.place_id == state.place.place_id:
+        return "a door leads to another place"
+    else:
+        state.links[entity] = target
     return None
 
 
@@ -586,4 +620,5 @@ _HANDLERS: dict[str, Callable[[State, Envelope, Op], str | None]] = {
     ev.WITHDRAW: _withdraw,
     ev.REMOVE: _remove,
     ev.DESTROY: _destroy,
+    ev.LINK: _link,
 }

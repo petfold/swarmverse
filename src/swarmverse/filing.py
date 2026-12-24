@@ -14,6 +14,7 @@ How a fact is filed:
     whose it is               of(<owner>)
     what it is                entity, place, acts, can-move, can-own, ...
     the role it holds         guest(<place>), steward(<place>), visitor(<place>)
+    where a door leads        door and to(<place>)
 
 An entity is filed under its name, a dot and its id. A position names its
 frame, because `east(0m..5m)` alone would mix the rooms (section 4.3).
@@ -26,7 +27,7 @@ about an entity, `file` files neither claim and reports the clash."""
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from ontodag import prelude
@@ -34,7 +35,7 @@ from ontodag.eager import EagerOntoDAG
 from recordstore import MemoryBytesStore, RecordStore
 
 from .entity import VERBS, Founding
-from .place import AXES, LOCAL, ROLES, Position
+from .place import AXES, LOCAL, ROLES, PlaceFounding, Position
 from .replay import State
 
 TWO_PLACES = "in two places at once"
@@ -54,6 +55,8 @@ DECLARATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("acts", ("entity",)),                      # holds a key and signs what it does
     *((f"can-{verb}", ("entity",)) for verb in VERBS),
     *((role, ("graph-dimension",)) for role in sorted(ROLES)),
+    ("door", ("entity",)),                      # a thing that leads to a place
+    ("to", ("graph-dimension",)),               # the place a door leads to
 )
 
 
@@ -76,12 +79,14 @@ class Filed:
     """The facts of one or more places as a store. `root` names the state:
     64 hex digits. `nodes` maps the id of each entity that is filed to the
     name it is filed under. `clashes` lists what the places disagree about;
-    those claims are not in the store."""
+    those claims are not in the store. `links` maps the id of each door
+    that is filed to the founding record of the place it leads to."""
 
     dag: Any
     root: str
     nodes: dict[str, str]
     clashes: tuple[Clash, ...] = ()
+    links: dict[str, PlaceFounding] = field(default_factory=dict)
 
     def find(self, *terms: str) -> list[str]:
         """The ids of the entities filed under all of `terms`, such as
@@ -168,6 +173,7 @@ def file(states: Iterable[State]) -> Filed:
         return name
 
     meta: dict[str, dict[str, Any]] = {}
+    links: dict[str, PlaceFounding] = {}
     for place, state in places.items():
         here = node(place)
         facts[here].add("place")
@@ -187,6 +193,15 @@ def file(states: Iterable[State]) -> Filed:
         if position is not None:
             terms.add(f"frame({here})")
             terms.update(f"{axis}({span})" for axis, span in position)
+        target = places[place].links.get(entity)
+        if target is not None:
+            # A door. The place it leads to may be known here by nothing but
+            # the door, so its record is kept with the door.
+            foundings.setdefault(target.place_id, target.place)
+            owners.setdefault(target.place_id, {None})
+            terms.update(("door", f"to({node(target.place_id)})"))
+            meta[node(entity)] = {"to": target.to_json()}
+            links[entity] = target
         land_owner = places[place].place.owner
         if (places[place].landbound(entity) and len(owners[entity]) == 1
                 and land_owner not in gone):
@@ -205,5 +220,5 @@ def file(states: Iterable[State]) -> Filed:
     for name in sorted(facts):
         dag.put(name, sorted(facts[name]))
     root: str = dag.commit()
-    return Filed(dag=dag, root=root, nodes=nodes,
+    return Filed(dag=dag, root=root, nodes=nodes, links=links,
                  clashes=tuple(sorted(clashes, key=lambda c: (c.what, c.entity))))

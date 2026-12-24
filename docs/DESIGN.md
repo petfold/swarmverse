@@ -481,6 +481,7 @@ is a small JSON object:
 | remove | The owner sends this entity out, and names the last of its events that the owner accepts. | The owner's |
 | give, withdraw | This entity holds this role from now on, or none. | The owner's, or a steward's for a lesser role |
 | destroy | This entity is no more. | The owner of the entity |
+| link | This thing is a door, and leads to that place, or nowhere. | Whoever acts for the thing, within their role |
 
 Three points about their form:
 
@@ -579,6 +580,7 @@ Then the reader files the present facts in a fresh OntoDAG store:
 | Whose it is | `of(<owner>)` |
 | What it is and can do | `entity`, `place`, `acts`, `can-move`, `can-own` and the like |
 | The role it holds | `guest(<place>)`, `steward(<place>)` or `visitor(<place>)` |
+| Where a door leads | `door` and `to(<place>)` (§7.8) |
 
 A position names its frame. This answers §4.3 and goes one step further:
 with rooms inside a house, `in(house)` with `east(0m..5m)` would still mix
@@ -667,6 +669,33 @@ One cost is known. An author who signs two events with one number is shut
 out of the place from that number on (§7.5). A removed author who did so
 cannot be brought back under that key. A way for the owner to pardon such
 a fork can come with a later version of the rules.
+
+### 7.8 Doors
+
+**Proposed.** Built on 25 December 2026. §4.2 names a third relation of a
+place, beside containment and position: a link to another place.
+
+- **A door is a thing in a place that leads to another place.** One more
+  event, `link`, says where. It names the thing and carries the founding
+  record of the other place (§7.3). From that record a reader works out
+  the other place's channel, so the store of one room is enough to find
+  the next.
+- **Whoever may move the thing says where it leads:** the one who signs
+  for it, within their role. A guest may bring a door of her own. A door
+  can be shut, and it leads nowhere once it has left the place.
+- **A door gives no consent.** Going through it is leaving one place and
+  entering the other, under the other place's own rules. Whoever holds no
+  role there has to ask.
+- **Each side of a wall has its own door,** because a thing is in one
+  place at a time.
+- **In the store** a door is filed as `door` and `to(<place>)`. "The doors
+  of the hall" and "what leads to the kitchen" are each one question.
+
+The first world of D19 is a test (`tests/test_two_rooms.py`): Alice's hall
+and kitchen, each five metres wide, with a door in the wall between them.
+Bob is a guest in both and carries his kettle through. Carol is a guest in
+the hall only. The door tells her where the kitchen is, and she is not let
+in.
 
 ## 8. The real world
 

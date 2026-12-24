@@ -2,8 +2,8 @@
 root (docs/DESIGN.md, section 9).
 
 Hypothesis writes histories of a hall: four key holders who make, ask,
-accept, move, leave, remove, give, withdraw and destroy, each having read
-only part of what the others wrote. It adds events that no honest author
+accept, move, leave, remove, give, withdraw, link and destroy, each having
+read only part of what the others wrote. It adds events that no honest author
 would sign: forks, gaps, events that point at anything, and one event
 altered after signing. A reader who collects these events in any order, and
 some of them twice, must end with the same state as any other reader."""
@@ -24,6 +24,7 @@ from cast import (
     CAROL_KEY,
     HALL,
     KETTLE,
+    KITCHEN,
     LAMP,
     MALLORY,
     MALLORY_ADDRESS,
@@ -43,7 +44,7 @@ from swarmverse.replay import replay
 # Who writes: the owner most often, because the owner's events do the most.
 KEYS = (ALICE_KEY, ALICE_KEY, BOB_KEY, CAROL_KEY, MALLORY_KEY, BOB_KEY)
 MALLORY_WRITES = 4
-KINDS = 20          # nine kinds of event, each twice; one wild; one altered
+KINDS = 22          # ten kinds of event, each twice; one wild; one altered
 ROCK = Founding(maker=ALICE_ADDRESS, name="rock")                     # nobody's
 ACME = Founding(maker=ALICE_ADDRESS, name="acme", can=("own",))       # Alice's company
 REX = Founding(maker=BOB_ADDRESS, name="rex", key=MALLORY_ADDRESS, can=("move",))
@@ -82,6 +83,8 @@ def op_for(kind: int, a: int, b: int, asked: list[str]) -> dict:  # type: ignore
         return events.give(entity, ROLES[b % 3])
     if kind == 7:
         return events.withdraw(entity)
+    if kind == 8:
+        return events.link(entity, (KITCHEN, None)[b % 2])
     return events.destroy(entity)
 
 
@@ -100,6 +103,8 @@ def history(steps: list[Step]) -> list[Envelope]:
         scene.write(ALICE_KEY, HALL, events.make(thing, owner=ALICE.entity_id()))
     scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
     scene.write(BOB_KEY, HALL, events.make(REX, owner=BOB.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.move(BENCH.entity_id(), at=SPOTS[1]))
+    scene.write(ALICE_KEY, HALL, events.link(BENCH.entity_id(), KITCHEN))
     wild: list[Envelope] = []
     for who, kind, a, b, read in steps:
         key = KEYS[who % len(KEYS)]
@@ -108,16 +113,16 @@ def history(steps: list[Step]) -> list[Envelope]:
             seen = everything                              # has read it all
         else:
             seen = [env for at, env in enumerate(everything) if read >> (at % 30) & 1]
-        op = op_for(kind % 9, a, b, asked)
-        if kind % KINDS == 18:
+        op = op_for(kind % 10, a, b, asked)
+        if kind % KINDS == 20:
             # An event that no honest author signs: any number, pointing at
             # whatever it likes. This forks logs and leaves gaps.
             wild.append(sign_envelope(Envelope(
                 channel=HALL.channel_id(), author=address_of(key), seq=a % 9 + 1,
                 kind=EventKind.CONTROL,
                 refs=tuple(sorted(env.event_hash() for env in seen[:3])),
-                inline=events.encode(op_for(b % 9, a, b, asked))), key))
-        elif kind % KINDS == 19 and scene.written:
+                inline=events.encode(op_for(b % 10, a, b, asked))), key))
+        elif kind % KINDS == 21 and scene.written:
             # An event altered after it was signed.
             victim = scene.written[a % len(scene.written)]
             wild.append(dataclasses.replace(victim, inline=events.encode(op)))
@@ -162,7 +167,7 @@ def test_a_stranger_who_holds_no_role_cannot_change_the_root(steps, data) -> Non
         return
     scene = Scene()
     scene.written = list(collected)
-    for kind, a, b in data.draw(st.lists(st.tuples(st.integers(0, 8), st.integers(0, 40),
+    for kind, a, b in data.draw(st.lists(st.tuples(st.integers(0, 9), st.integers(0, 40),
                                                    st.integers(0, 40)), max_size=8)):
         scene.write(MALLORY_KEY, HALL, op_for(kind, a, b, ["ab" * 32]), seen=collected)
     after = replay(HALL, scene.written)
@@ -172,7 +177,8 @@ def test_a_stranger_who_holds_no_role_cannot_change_the_root(steps, data) -> Non
 def test_the_histories_that_hypothesis_writes_are_not_empty_ones() -> None:
     """A guard for the two tests above: over fixed seeds, the histories put
     things in the hall, shut keys out, break logs and get events refused."""
-    seen = {"inside": 0, "bars": 0, "broken": 0, "refused": 0, "roles": 0, "destroyed": 0}
+    seen = {"inside": 0, "bars": 0, "broken": 0, "refused": 0, "roles": 0, "destroyed": 0,
+            "doors": 0}
     for seed in range(60):
         rng = random.Random(seed)
         steps = [(rng.randrange(len(KEYS)), rng.randrange(KINDS), rng.randrange(41),
@@ -182,6 +188,7 @@ def test_the_histories_that_hypothesis_writes_are_not_empty_ones() -> None:
         seen["bars"] += bool(state.bars)
         seen["roles"] += state.roles != {BOB.entity_id(): "steward"}
         seen["destroyed"] += bool(state.destroyed)
+        seen["doors"] += bool(state.links)
         seen["refused"] += bool(state.refusals)
         seen["broken"] += any("broken" in refusal.reason for refusal in state.refusals)
     assert all(count >= 5 for count in seen.values()), sorted(seen.items())

@@ -123,7 +123,8 @@ state (§9).
       §7.7). A test runs the attack that the rule is there to stop.
 - [x] A test that the same events, arriving in any order, give the same
       root: a property test over generated histories (§7.5).
-- [ ] Two rooms measured in metres, with a door between them (D19).
+- [x] Two rooms measured in metres, with a door between them (D19, §7.8).
+      A door is a thing with one more event, `link`.
 - [ ] A command line for people (D18).
 - [ ] A place's store served to AI agents through OntoDAG's MCP tools
       (D18).
