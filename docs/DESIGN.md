@@ -654,7 +654,9 @@ The rules as built:
   shows a thing in two places or with two owners. The places have no
   common order of events that could say which claim came last. The same
   holds for a place that its maker founded twice, with two founding
-  records: a reader of both files neither.
+  records: a reader of both files neither. And for a circle: the den lies
+  in the lair and the lair in the den. Each place allows it; a reader of
+  both files neither inside the other and lists the clash.
 - **A thing with no owner of its own** (§6.4) is one that does not act, may
   not own and names no owner: the rock. Only the owner of the place can
   make one, and it lies in the place from its making, because it has no

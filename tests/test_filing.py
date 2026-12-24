@@ -11,6 +11,7 @@ from cast import (
     BOB_KEY,
     HALL,
     KETTLE,
+    KITCHEN,
     Scene,
     founded,
 )
@@ -163,3 +164,53 @@ def test_every_store_declares_the_same_words() -> None:
                         "guest", "steward", "visitor", "door", "to", "unread", "doubt"]
     empty = file([])
     assert all(name in empty.dag.nodes for name in declared)
+
+
+def test_two_places_each_inside_the_other_are_a_clash_and_not_an_error() -> None:
+    """Mallory brings her den into her lair and her lair into her den. Each
+    place allows it. A reader of both files neither inside the other."""
+    from cast import MALLORY, MALLORY_ADDRESS, MALLORY_KEY, Scene
+
+    from swarmverse.filing import CIRCLE, Clash
+
+    mallory = MALLORY.entity_id()
+    den = PlaceFounding(place=Founding(maker=MALLORY_ADDRESS, name="den"), owner=mallory)
+    lair = PlaceFounding(place=Founding(maker=MALLORY_ADDRESS, name="lair"), owner=mallory)
+    burrow = PlaceFounding(place=Founding(maker=MALLORY_ADDRESS, name="burrow"), owner=mallory)
+    bone = Founding(maker=MALLORY_ADDRESS, name="bone")
+
+    def state(here, other):  # type: ignore[no-untyped-def]
+        scene = Scene()
+        scene.write(MALLORY_KEY, here, events.make(MALLORY))
+        scene.write(MALLORY_KEY, here, events.make(here.place, owner=mallory))
+        scene.write(MALLORY_KEY, here, events.make(other.place, owner=mallory))
+        scene.write(MALLORY_KEY, here, events.move(other.place_id))
+        if here is den:
+            scene.write(MALLORY_KEY, here, events.make(bone, owner=mallory))
+            scene.write(MALLORY_KEY, here, events.move(bone.entity_id()))
+        return scene.replay(here)
+
+    two = file([state(den, lair), state(lair, den)])
+    places = tuple(sorted((den.place_id, lair.place_id)))
+    assert two.clashes == tuple(sorted(
+        (Clash(CIRCLE, den.place_id, places), Clash(CIRCLE, lair.place_id, places)),
+        key=lambda clash: clash.entity))
+    assert two.names(f"in({den.place.node()})") == ["bone"]     # the bone is on no circle
+    assert two.names(f"in({lair.place.node()})") == []
+    three = file([state(den, lair), state(lair, burrow), state(burrow, den)])
+    assert sorted(clash.entity for clash in three.clashes) == sorted(
+        (den.place_id, lair.place_id, burrow.place_id))
+    assert file([state(lair, den), state(den, lair)]).root == two.root
+
+
+def test_a_door_to_a_destroyed_place_leads_nowhere() -> None:
+    door = Founding(maker=ALICE_ADDRESS, name="door")
+    scene = founded()
+    scene.write(ALICE_KEY, HALL, events.make(door, owner=A))
+    scene.write(ALICE_KEY, HALL, events.move(door.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.link(door.entity_id(), KITCHEN))
+    scene.write(ALICE_KEY, HALL, events.make(KITCHEN.place, owner=A))
+    scene.write(ALICE_KEY, HALL, events.destroy(KITCHEN.place_id))
+    filed = file([scene.replay(HALL)])
+    assert KITCHEN.place_id not in filed.nodes and filed.links == {}
+    assert filed.names(f"in({HALL.place.node()})") == ["door"]

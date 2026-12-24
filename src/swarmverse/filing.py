@@ -46,6 +46,7 @@ TWO_PLACES = "in two places at once"
 TWO_OWNERS = "two owners"
 TWO_FOUNDINGS = "two founding records for one place"
 DESTROYED = "destroyed in one place and still known in another"
+CIRCLE = "inside itself: a circle of places"
 
 # What every store declares before any fact, so that equal facts give equal
 # roots: the two relations beside OntoDAG's own `in`, the axes of a local
@@ -182,6 +183,19 @@ def file(states: Iterable[State]) -> Filed:
                 for entity, named in owners.items() if len(named) > 1]
     clashes += [Clash(TWO_PLACES, entity, tuple(sorted(place for place, _ in found)))
                 for entity, found in where.items() if len(found) > 1]
+    # The den lies in the lair and the lair in the den: each place allows
+    # it, and together they make a circle. Whoever is on the circle is
+    # filed in none of its places, as with two places at once.
+    lies_in = {entity: found[0][0] for entity, found in where.items() if len(found) == 1}
+    circling: set[str] = set()
+    for start in lies_in:
+        passed, current = [start], lies_in[start]
+        while current in lies_in and current not in passed:
+            passed.append(current)
+            current = lies_in[current]
+        if current == start:
+            circling.add(start)
+            clashes.append(Clash(CIRCLE, start, tuple(sorted(passed))))
 
     facts: dict[str, set[str]] = {}
     nodes: dict[str, str] = {}
@@ -212,7 +226,7 @@ def file(states: Iterable[State]) -> Filed:
             if entity not in gone:
                 facts[node(entity)].add(f"{role}({here})")
     for entity, found in where.items():
-        if len(found) > 1:
+        if len(found) > 1 or entity in circling:
             node(entity)                        # filed, and in neither place
             continue
         ((place, position),) = found
@@ -222,7 +236,7 @@ def file(states: Iterable[State]) -> Filed:
             terms.add(f"frame({here})")
             terms.update(f"{axis}({span})" for axis, span in position)
         target = places[place].links.get(entity)
-        if target is not None:
+        if target is not None and target.place_id not in gone:
             # A door. The place it leads to may be known here by nothing but
             # the door, so its record is kept with the door.
             foundings.setdefault(target.place_id, target.place)
