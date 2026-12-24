@@ -3,7 +3,7 @@
 Status: draft of 25 December 2026. Claude wrote it from the design
 conversation with Peter of 24 and 25 December. The first version, which
 runs on one machine with nothing on a network, was built on 25 December
-(M1 in the roadmap); §7.3 to §7.11 describe it, and every choice made in
+(M1 in the roadmap); §7.3 to §7.12 describe it, and every choice made in
 building it is marked as proposed. Until 24 December 2026 the project was
 called "metaswarm" (D28).
 
@@ -838,7 +838,25 @@ The server only reads. An agent that wants to act holds a key and signs
 events, as a person does: the helper of §5.1 is such an agent. Tools for
 acting can follow; they would be the commands of §7.9 under other names.
 
-### 7.11 What the first version leaves out
+### 7.11 A page
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/page.py`). A
+first step towards the browser (M4 in the roadmap).
+
+`swarmverse page hall kitchen --out world.html` writes the places as they
+stand into one HTML file: the root, and for each place who owns it, what
+is inside and where, the doors, who waits and who was removed. A place
+with a frame gets a plan, with east to the right and north up. A door
+links to the place it leads to, if that place is on the page.
+
+The file holds no script and fetches nothing, so it opens from a disk as
+it would from Swarm. The same state gives the same bytes, and so on Swarm
+the same address. The page is a view; the state is the root it shows.
+
+Nothing is uploaded yet, and the page has not been tried in the Freedom
+browser.
+
+### 7.12 What the first version leaves out
 
 These are limits of what was built on 25 December 2026, not decisions.
 

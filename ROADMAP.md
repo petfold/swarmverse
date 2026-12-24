@@ -13,14 +13,15 @@ Last updated 25 December 2026.
       sections are still Claude's proposals, and DESIGN.md marks them.
 - [ ] **M1: one world in memory.** Built on 25 December 2026 and waiting
       for Peter's review: the choices made in building it are proposals
-      (DESIGN.md §7.3 to §7.11). One box is open, a "place" profile in
+      (DESIGN.md §7.3 to §7.12). One box is open, a "place" profile in
       ucomm, which lies in another repository.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
 - [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
       an H3 cell to a rectangle are built in memory. The first Earth is
       Peter's to found.
-- [ ] **M4: in the browser.** Not started.
+- [ ] **M4: in the browser.** A page can be written to a file. Nothing is
+      on Swarm or tried in the Freedom browser.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
 
@@ -179,5 +180,8 @@ The steps follow D27.
 
 ## M4: in the browser
 
+- [x] Places as one page: `swarmverse page` writes a single HTML file
+      with no script, the same bytes for the same state (§7.11). Not yet
+      on Swarm.
 - [ ] A page of the world in the Freedom browser.
 - [ ] porthole as the 3D view of a place that has a local frame.

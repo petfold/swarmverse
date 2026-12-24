@@ -17,8 +17,6 @@ import os
 import re
 import sys
 from collections.abc import Callable, Sequence
-from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 
 from ucomm.log import merge_causal
@@ -26,7 +24,8 @@ from ucomm.log import merge_causal
 from . import events as ev
 from .cells import cell_rectangle
 from .entity import VERBS, Founding
-from .place import AXES, EARTH, ROLES, Position, PositionError
+from .place import AXES, EARTH, ROLES, PositionError
+from .spelling import spot as _spot
 from .world import Refused, World, WorldError
 
 Command = Callable[[World, argparse.Namespace], str | None]
@@ -258,6 +257,18 @@ def _find(world: World, args: argparse.Namespace) -> str:
     return "\n".join(found) if found else "nothing"
 
 
+def _page(world: World, args: argparse.Namespace) -> str:
+    from .page import page
+
+    for place in args.places:
+        world.place(place)
+    text = page(world, args.places)
+    if args.out is None:
+        return text.rstrip("\n")
+    Path(args.out).write_text(text, encoding="utf-8")
+    return f"wrote {args.out}"
+
+
 def _serve(world: World, args: argparse.Namespace) -> None:
     """Speak MCP on standard input and output until the input ends."""
     from .agents import Server
@@ -297,40 +308,6 @@ def _at(text: str | None) -> dict[str, str] | None:
                 raise WorldError(str(exc)) from exc
         at[axis] = span
     return at
-
-
-def _spot(position: Position | None) -> str:
-    if not position:
-        return ""
-    return " at " + ", ".join(f"{axis} {_plain(span)}" for axis, span in position)
-
-
-_NUMBER = r"-?\d+(?:/\d+)?"
-_SPAN = re.compile(rf"({_NUMBER})?([a-z]*)\.\.({_NUMBER})([a-z]+)")
-
-
-def _plain(span: str) -> str:
-    """A range as people write it. The store keeps one exact spelling, in
-    which 3.5m is 7/2m and a range from nought starts with the two dots.
-    Where a fraction is an exact decimal it is shown as one; a third of a
-    metre stays 1/3m."""
-    match = _SPAN.fullmatch(span)
-    if match is None:
-        return span
-    low, low_unit, high, unit = match.groups()
-    return f"{_decimal(low or '0')}{low_unit or unit}..{_decimal(high)}{unit}"
-
-
-def _decimal(number: str) -> str:
-    value = Fraction(number)
-    rest = value.denominator
-    for prime in (2, 5):
-        while rest % prime == 0:
-            rest //= prime
-    if rest != 1 or value.denominator > 10**12:
-        return number
-    text = format(Decimal(value.numerator) / Decimal(value.denominator), "f")
-    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def _table(rows: Sequence[tuple[str, ...]]) -> list[str]:
@@ -455,6 +432,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = add("serve", _serve, "serve the store of one or more places to AI agents: "
               "MCP on standard input and output, read-only", signed=False)
     sub.add_argument("places", nargs="+", metavar="place")
+    sub = add("page", _page, "one or more places as they stand, as one HTML page",
+              signed=False)
+    sub.add_argument("places", nargs="+", metavar="place")
+    sub.add_argument("--out", metavar="FILE", help="write the page there, not to the screen")
     return parser
 
 

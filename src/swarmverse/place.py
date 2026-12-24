@@ -261,7 +261,7 @@ def rectangle(value: object) -> str:
     return spelt[len("geo("):-1]
 
 
-def _ground(span: str) -> tuple[Fraction, Fraction, list[tuple[Fraction, Fraction]]]:
+def ground(span: str) -> tuple[Fraction, Fraction, list[tuple[Fraction, Fraction]]]:
     """South, north, and the stretches of longitude of a rectangle in
     OntoDAG's spelling: one stretch, or two if it crosses the 180th
     meridian."""
@@ -275,15 +275,15 @@ def _ground(span: str) -> tuple[Fraction, Fraction, list[tuple[Fraction, Fractio
 
 def has_area(span: str) -> bool:
     """Does the rectangle `span`, in OntoDAG's spelling, cover any ground?"""
-    south, north, stretches = _ground(span)
+    south, north, stretches = ground(span)
     return south < north and any(west < east for west, east in stretches)
 
 
 def share_ground(one: str, other: str) -> bool:
     """Do two rectangles, in OntoDAG's spelling, share ground? Neighbours
     that meet along an edge or at a corner do not."""
-    south, north, stretches = _ground(one)
-    south2, north2, stretches2 = _ground(other)
+    south, north, stretches = ground(one)
+    south2, north2, stretches2 = ground(other)
     if max(south, south2) >= min(north, north2):
         return False
     return any(max(west, west2) < min(east, east2)

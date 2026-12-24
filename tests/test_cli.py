@@ -2,7 +2,8 @@
 
 import pytest
 
-from swarmverse.cli import _plain, main
+from swarmverse.cli import main
+from swarmverse.spelling import plain as _plain
 from swarmverse.world import World
 
 

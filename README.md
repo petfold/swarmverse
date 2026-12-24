@@ -135,6 +135,10 @@ inside
 No other place can now stand on any part of that ground in Alice's globe.
 The replay refuses it, whoever signs for it. Things may lie anywhere.
 
+`swarmverse page hall globe --out world.html` writes the places as they
+stand into one HTML file, with a plan of each. The file holds no script
+and fetches nothing.
+
 ## Running the checks
 
 With the package installed:
