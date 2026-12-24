@@ -195,3 +195,23 @@ def test_a_place_nobody_wrote_in_and_a_place_without_a_frame(run) -> None:  # ty
 ])
 def test_a_range_is_shown_as_people_write_it(stored: str, shown: str) -> None:
     assert _plain(stored) == shown
+
+
+def test_yes_answers_the_newest_request_and_leaves_none_waiting(run) -> None:  # type: ignore[no-untyped-def]
+    house(run)
+    ok(run, "ask hall kettle --at east=1m..2m --as bob")
+    ok(run, "ask hall kettle --at east=3m..4m --as bob")
+    ok(run, "ask hall kettle --at east=5m..6m --as bob")
+    assert ok(run, "accept hall kettle --as alice") == "kettle is in hall"
+    look = ok(run, "look hall")
+    assert "kettle     bob's" in look and "east 5m..6m" in look and "waiting" not in look
+
+
+def test_leave_takes_a_request_back(run) -> None:  # type: ignore[no-untyped-def]
+    house(run)
+    ok(run, "ask hall kettle --at east=1m..2m --as bob")
+    assert "waiting" in ok(run, "look hall")
+    assert ok(run, "leave hall kettle --as bob") == "kettle no longer asks to be let into hall"
+    assert "waiting" not in ok(run, "look hall")
+    code, text = run("leave hall kettle --as bob")
+    assert code == 1 and "not in the place" in text

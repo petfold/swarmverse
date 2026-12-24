@@ -7,8 +7,13 @@ from cast import (
     ALICE_ADDRESS,
     ALICE_KEY,
     BENCH,
+    BOB,
     BOB_ADDRESS,
+    BOB_KEY,
+    CAROL,
+    CAROL_KEY,
     HALL,
+    KETTLE,
     KITCHEN,
     LAMP,
     founded,
@@ -171,3 +176,80 @@ def test_a_local_position_needs_its_place() -> None:
     assert both.within(KITCHEN.place_id, east="0m..5m") == [LAMP_ID]
     assert both.within(KITCHEN.place_id, east="3m..5m") == []
     assert both.within(HALL.place_id) == [BENCH_ID]
+
+
+# --- requests that were overtaken ----------------------------------------------
+
+def _hall_with_a_steward_and_a_visitor():  # type: ignore[no-untyped-def]
+    """Alice's hall. Carol is a steward. Bob is a visitor with a kettle."""
+    scene = founded()
+    for person, signer, role in ((CAROL, CAROL_KEY, "steward"), (BOB, BOB_KEY, "visitor")):
+        scene.write(signer, HALL, events.make(person))
+        asked = scene.write(signer, HALL, events.ask(person.entity_id()))
+        scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role=role))
+    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
+    return scene
+
+
+def test_a_steward_cannot_change_a_stewards_role_by_answering_an_old_request() -> None:
+    scene = _hall_with_a_steward_and_a_visitor()
+    bob = BOB.entity_id()
+    scene.write(BOB_KEY, HALL, events.leave(bob))
+    old = scene.write(BOB_KEY, HALL, events.ask(bob))
+    scene.write(ALICE_KEY, HALL, events.give(bob, "steward"))
+    scene.write(CAROL_KEY, HALL, events.accept(old.event_hash(), role="visitor"))
+    state = scene.replay(HALL)
+    assert state.roles[bob] == "steward"
+    assert [refusal.reason for refusal in state.refusals] == [
+        "only the owner changes the role of one who may let others in"]
+
+
+def test_one_yes_answers_every_request_for_the_entity() -> None:
+    """Bob asks twice for his kettle. Alice says yes to the second request.
+    Bob takes the kettle home. The first request is gone: a steward cannot
+    bring the kettle back by answering it."""
+    scene = _hall_with_a_steward_and_a_visitor()
+    kettle = KETTLE.entity_id()
+    first = scene.write(BOB_KEY, HALL, events.ask(kettle, at={"east": "1m..2m"}))
+    second = scene.write(BOB_KEY, HALL, events.ask(kettle, at={"east": "3m..4m"}))
+    scene.write(ALICE_KEY, HALL, events.accept(second.event_hash()))
+    state = scene.replay(HALL)
+    assert state.inside[kettle] == (("east", "3m..4m"),) and state.asks == {}
+    scene.write(BOB_KEY, HALL, events.leave(kettle))
+    scene.write(CAROL_KEY, HALL, events.accept(first.event_hash()))
+    state = scene.replay(HALL)
+    assert kettle not in state.inside
+    assert [refusal.reason for refusal in state.refusals] == ["no such request is waiting"]
+    assert state.settled                      # the request was read: nothing is unknown
+
+
+def test_leaving_takes_a_request_back() -> None:
+    """Bob asks for his kettle and thinks better of it: leave, for a thing
+    that only waits, withdraws the request. Nobody else can do that."""
+    scene = _hall_with_a_steward_and_a_visitor()
+    kettle = KETTLE.entity_id()
+    asked = scene.write(BOB_KEY, HALL, events.ask(kettle, at={"east": "1m..2m"}))
+    scene.write(CAROL_KEY, HALL, events.leave(kettle))
+    state = scene.replay(HALL)
+    assert list(state.asks) == [asked.event_hash()]
+    assert [refusal.reason for refusal in state.refusals] == [
+        "the author does not act for this entity"]
+    scene.write(BOB_KEY, HALL, events.leave(kettle))
+    assert scene.replay(HALL).asks == {}
+    scene.write(BOB_KEY, HALL, events.leave(kettle))
+    assert [refusal.reason for refusal in scene.replay(HALL).refusals][1:] == [
+        "this entity is not in the place"]
+
+
+def test_whoever_leaves_takes_back_what_they_asked_for() -> None:
+    """Bob asks for his kettle, gets no answer and leaves the hall. Later a
+    steward cannot say yes to the request he left behind."""
+    scene = _hall_with_a_steward_and_a_visitor()
+    kettle = KETTLE.entity_id()
+    old = scene.write(BOB_KEY, HALL, events.ask(kettle, at={"east": "1m..2m"}))
+    scene.write(BOB_KEY, HALL, events.leave(BOB.entity_id()))
+    assert scene.replay(HALL).asks == {}
+    scene.write(CAROL_KEY, HALL, events.accept(old.event_hash()))
+    state = scene.replay(HALL)
+    assert kettle not in state.inside
+    assert [refusal.reason for refusal in state.refusals] == ["no such request is waiting"]

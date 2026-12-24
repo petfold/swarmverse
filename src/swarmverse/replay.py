@@ -546,6 +546,7 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
     founding = state.known[asked.entity].founding
     if founding.acts:
         refused = (_role_refused(state, env.author, role)
+                   or _above(state, env.author, asked.entity)
                    or _still_out(state, env.author, founding))
         if refused is not None:
             return refused
@@ -554,7 +555,9 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
     taken = _taken(state, asked.entity, asked.at)
     if taken is not None:
         return taken
-    del state.asks[op["ask"]]
+    # One yes answers every request for the entity: an older one must not
+    # wait to be answered after the entity has left again.
+    _forget_asks(state, asked.entity)
     state.inside[asked.entity] = asked.at
     if role is not None:
         state.roles[asked.entity] = role
@@ -623,14 +626,25 @@ def _move(state: State, env: Envelope, op: Op) -> str | None:
 
 
 def _leave(state: State, env: Envelope, op: Op) -> str | None:
+    """Rule 4. An entity that is inside goes. For one that only waits to be
+    let in, leaving takes the request back. Whoever goes takes back what
+    they had asked for, too: a request does not outlast its asker's stay."""
     entity = op["entity"]
-    if entity not in state.inside:
+    waiting = any(ask.entity == entity for ask in state.asks.values())
+    if entity not in state.inside and not waiting:
         return "this entity is not in the place"
     if not state.acts_for(env.author, entity):
         return "the author does not act for this entity"
+    if entity not in state.inside:
+        _forget_asks(state, entity)
+        return None
     if state.landbound(entity):
         return "a thing with no owner of its own has no home to go to"
     _out(state, entity)
+    key = state.known[entity].founding.key
+    for request in [request for request, ask in state.asks.items()
+                    if key is not None and ask.author == key]:
+        del state.asks[request]
     return None
 
 

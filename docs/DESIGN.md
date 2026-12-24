@@ -630,7 +630,13 @@ The rules as built:
 - **A role cannot widen what an entity can do.** A dog that is made a
   steward still only moves itself.
 - **A steward lets others in as visitors or guests.** Only the owner gives
-  or changes a role that lets others in.
+  or changes a role that lets others in, whether by giving a role or by
+  saying yes to a request.
+- **A request does not outlive its use.** One yes answers every request
+  that waits for the entity. `leave`, signed for an entity that only
+  waits, takes its requests back. Whoever leaves or is removed takes back
+  what they had asked for. Otherwise an old request could be answered
+  much later, and bring a thing back after its owner took it home.
 - **Speech has no event yet.** A visitor may speak (rule 2), so in this
   version a visitor is in the place and can do nothing more.
 - **Only what may own owns** (§5.6). A maker cannot name as owner an entity

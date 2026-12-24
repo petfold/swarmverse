@@ -98,11 +98,13 @@ def _ask(world: World, args: argparse.Namespace) -> str:
 
 def _accept(world: World, args: argparse.Namespace) -> str:
     entity = world.entity(args.entity).entity_id()
-    waiting = [key for key, asked in world.state(args.place).asks.items()
-               if asked.entity == entity]
+    before = world.state(args.place)
+    waiting = [key for key, asked in before.asks.items() if asked.entity == entity]
     if not waiting:
         raise WorldError(f"{args.entity} has not asked to be let into {args.place}")
-    state = world.act(_who(args), args.place, ev.accept(sorted(waiting)[0], role=args.role))
+    # The newest request is the asker's last word, for instance on where.
+    newest = max(waiting, key=before.counted.index)
+    state = world.act(_who(args), args.place, ev.accept(newest, role=args.role))
     role = state.roles.get(entity)
     return f"{args.entity} is in {args.place}" + (f" as {role}" if role else "")
 
@@ -120,7 +122,11 @@ def _withdraw(world: World, args: argparse.Namespace) -> str:
 
 def _leave(world: World, args: argparse.Namespace) -> str:
     name = args.entity or _who(args)
-    world.act(_who(args), args.place, ev.leave(world.entity(name).entity_id()))
+    entity = world.entity(name).entity_id()
+    inside = entity in world.state(args.place).inside
+    world.act(_who(args), args.place, ev.leave(entity))
+    if not inside:
+        return f"{name} no longer asks to be let into {args.place}"
     return f"{name} has left {args.place}"
 
 
@@ -445,7 +451,7 @@ def _parser() -> argparse.ArgumentParser:
     sub = add("withdraw", _withdraw, "take a role away, or lay down one's own")
     sub.add_argument("place")
     sub.add_argument("entity")
-    sub = add("leave", _leave, "leave a place, or take a thing home")
+    sub = add("leave", _leave, "leave a place, take a thing home, or take a request back")
     sub.add_argument("place")
     sub.add_argument("entity", nargs="?", help="what leaves (default: whoever signs)")
     sub = add("remove", _remove, "send an entity out of one's place")
