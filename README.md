@@ -104,6 +104,11 @@ roles, questions to the store.
 The keys of Alice and Bob are plain files under that directory. This is
 for trying the world out, not for guarding anything of value.
 
+AI agents read the same world through MCP. `swarmverse serve hall` speaks
+MCP on standard input and output and offers OntoDAG's read-only tools over
+the hall's store, so an agent can ask what is in the hall, whose it is and
+where the doors lead. Every answer cites the root it was read from.
+
 ## Running the checks
 
 With the package installed:

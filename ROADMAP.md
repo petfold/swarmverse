@@ -127,8 +127,8 @@ state (§9).
       A door is a thing with one more event, `link`.
 - [x] A command line for people (D18, §7.9): `swarmverse`, which keeps a
       world in one directory and shows it as text.
-- [ ] A place's store served to AI agents through OntoDAG's MCP tools
-      (D18).
+- [x] A place's store served to AI agents through OntoDAG's MCP tools
+      (D18, §7.10): `swarmverse serve`, read-only.
 
 ## M2: on Swarm
 

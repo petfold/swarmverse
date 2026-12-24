@@ -45,17 +45,18 @@ DESTROYED = "destroyed in one place and still known in another"
 
 # What every store declares before any fact, so that equal facts give equal
 # roots: the two relations beside OntoDAG's own `in`, the axes of a local
-# frame, the kinds, and one relation for each role.
+# frame, the kinds, and one relation for each role. Only entities are filed
+# under `entity`, so asking for `entity` lists them and nothing else.
 DECLARATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("of", ("transitive-dimension",)),          # whose it is; carries through
     ("frame", ("graph-dimension",)),            # the frame a position is read in
     *((axis, ("linear-dimension(length)", "signed-dimension")) for axis in AXES[LOCAL]),
     ("entity", ()),
-    ("place", ("entity",)),                     # others can be in it
-    ("acts", ("entity",)),                      # holds a key and signs what it does
-    *((f"can-{verb}", ("entity",)) for verb in VERBS),
+    ("place", ()),                              # others can be in it
+    ("acts", ()),                               # holds a key and signs what it does
+    *((f"can-{verb}", ()) for verb in VERBS),
     *((role, ("graph-dimension",)) for role in sorted(ROLES)),
-    ("door", ("entity",)),                      # a thing that leads to a place
+    ("door", ()),                               # a thing that leads to a place
     ("to", ("graph-dimension",)),               # the place a door leads to
 )
 

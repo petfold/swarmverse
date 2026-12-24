@@ -28,7 +28,7 @@ from .entity import VERBS, Founding
 from .place import AXES, ROLES, Position
 from .world import Refused, World, WorldError
 
-Command = Callable[[World, argparse.Namespace], str]
+Command = Callable[[World, argparse.Namespace], str | None]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -38,7 +38,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     home = args.home or os.environ.get("SWARMVERSE_HOME") or Path.home() / ".swarmverse"
     try:
         command: Command = args.run
-        print(command(World(home), args))
+        said = command(World(home), args)
+        if said is not None:
+            print(said)
     except Refused as exc:
         print(f"swarmverse: not done: {exc}", file=sys.stderr)
         return 1
@@ -251,6 +253,19 @@ def _find(world: World, args: argparse.Namespace) -> str:
     return "\n".join(found) if found else "nothing"
 
 
+def _serve(world: World, args: argparse.Namespace) -> None:
+    """Speak MCP on standard input and output until the input ends."""
+    from .agents import Server
+
+    for place in args.places:
+        world.place(place)                       # an unknown name fails now, not later
+
+    def read():  # type: ignore[no-untyped-def]
+        return World(world.home).filed(*args.places)    # a fresh look at the logs
+
+    Server(read, name="+".join(args.places)).serve()
+
+
 # --- helpers ----------------------------------------------------------------------
 
 def _who(args: argparse.Namespace) -> str:
@@ -425,6 +440,9 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("places", nargs="+", metavar="place")
     sub.add_argument("--where", dest="terms", nargs="+", required=True, metavar="TERM",
                      help="terms that all hold, such as 'in(hall)', 'of(alice)', door, acts")
+    sub = add("serve", _serve, "serve the store of one or more places to AI agents: "
+              "MCP on standard input and output, read-only", signed=False)
+    sub.add_argument("places", nargs="+", metavar="place")
     return parser
 
 

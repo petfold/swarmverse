@@ -728,6 +728,28 @@ The text view shows names, positions as people write them (`3m..3.5m`,
 where the store keeps `3m..7/2m`), who is inside and with what role,
 where the doors lead, who waits to be let in and who has been removed.
 
+### 7.10 Agents
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/agents.py`). D18
+lets AI agents in through MCP tools.
+
+`swarmverse serve hall kitchen` speaks MCP on standard input and output.
+It hands OntoDAG's own read-only tools the store that the replay files:
+`query`, `describe`, `is_below`, `overlaps` and the rest. So an agent asks
+what a person asks: what is in the hall, what is Bob's, what lies within
+three metres of the west wall, which doors lead to the kitchen. Every
+answer cites the root it was read from, and the server files the places
+again before each message, so the agent reads the world as it stands.
+
+One tool is swarmverse's own. `record` gives what the store keeps with an
+entity: its founding record, for a place its channel and rules, and for a
+door the founding record of the place it leads to. With it an agent can
+follow a door from the store alone.
+
+The server only reads. An agent that wants to act holds a key and signs
+events, as a person does: the helper of §5.1 is such an agent. Tools for
+acting can follow; they would be the commands of §7.9 under other names.
+
 ## 8. The real world
 
 **Decided:** the three words below (D11, D22). **Proposed:** the rest of
