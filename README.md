@@ -9,8 +9,9 @@ views of that state, and they come later.
 **Status: early.** The design is written down, and a first version runs
 on one machine, with nothing on a network (M1 in the roadmap): places,
 owners, roles, removal, doors, a command line for people and MCP tools for
-AI agents. Nothing is on Swarm yet. The project was called metaswarm until
-24 December 2026.
+AI agents. Places can lie over the Earth, and plots there share no ground.
+Nothing is on Swarm yet. The project was called metaswarm until 24 December
+2026.
 
 ## The idea in brief
 
@@ -110,6 +111,29 @@ AI agents read the same world through MCP. `swarmverse serve hall` speaks
 MCP on standard input and output and offers OntoDAG's read-only tools over
 the hall's store, so an agent can ask what is in the hall, whose it is and
 where the doors lead. Every answer cites the root it was read from.
+
+A place can also lie over the Earth, with positions as rectangles of
+latitude and longitude. Bob's cabin is a place of his own, and Alice, who
+owns the globe, lets it onto a piece of ground:
+
+```sh
+swarmverse place globe --frame earth --as alice
+swarmverse place cabin --as bob
+swarmverse ask globe cabin --at geo=47.49..47.50,19.03..19.05 --as bob
+swarmverse accept globe cabin --as alice
+swarmverse look globe
+```
+
+```text
+globe: a place of alice's, over the Earth, in latitude and longitude
+root 1e4d3fadb624646bd444427257258c141b68e2a3682936fd128ab3acc0b14345
+
+inside
+  cabin  bob's, a place  geo 47.49..47.5,19.03..19.05
+```
+
+No other place can now stand on any part of that ground in Alice's globe.
+The replay refuses it, whoever signs for it. Things may lie anywhere.
 
 ## Running the checks
 

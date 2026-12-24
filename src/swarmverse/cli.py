@@ -154,7 +154,7 @@ def _look(world: World, args: argparse.Namespace) -> str:
     founding = world.place(args.place)
     state = world.state(args.place)
     axes = ", ".join(founding.axes)
-    frame = ("over the Earth, in rectangles of latitude and longitude"
+    frame = ("over the Earth, in latitude and longitude"
              if founding.frame == EARTH
              else f"measured along {axes}" if axes else "with no frame")
     lines = [f"{args.place}: a place of {world.name_of(founding.owner)}'s, {frame}"]
