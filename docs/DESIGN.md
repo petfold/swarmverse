@@ -829,7 +829,7 @@ changing it (§15).
 
 ## 13. Decisions
 
-All are Peter's, on 24 December 2026.
+All are Peter's: D1 to D28 on 24 December 2026, and D29 on the 25th.
 
 | Id | Decision | Peter's words |
 |---|---|---|
