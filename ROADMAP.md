@@ -15,8 +15,8 @@ Last updated 25 December 2026.
       for Peter's review: the choices made in building it are proposals
       (DESIGN.md §7.3 to §7.11). One box is open, a "place" profile in
       ucomm, which lies in another repository.
-- [ ] **M2: on Swarm.** Not started. Waits for a postage batch that Peter
-      names.
+- [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
+      postage batch that Peter names.
 - [ ] **M3: the Earth layer.** Not started.
 - [ ] **M4: in the browser.** Not started.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
@@ -141,7 +141,10 @@ waits for a batch that Peter names.
 - [ ] recordstore's Bee store and feed pointer in place of the in-memory
       store, with the code above them unchanged (§9).
 - [ ] Each author's log on a Swarm feed, through ucomm's Bee backend.
-- [ ] A log that cannot be read counts as unknown, never as empty (D17).
+- [x] A log that cannot be read counts as unknown, never as empty (D17,
+      §9). Built in memory: the reader says which logs it could not read,
+      and the state and its root say so too. The part that notices a log
+      out of reach on Swarm comes with the two boxes above.
 - [ ] A second party uploads a log again under a batch of its own, and the
       log returns at the same addresses (D17).
 - [ ] Two machines reach the same root for the same place.

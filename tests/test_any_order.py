@@ -39,7 +39,7 @@ from ucomm.signing import address_of, sign_envelope
 from swarmverse import events
 from swarmverse.entity import Founding
 from swarmverse.filing import file
-from swarmverse.replay import replay
+from swarmverse.replay import FORKED, LOOSE, MISSING, replay
 
 # Who writes: the owner most often, because the owner's events do the most.
 KEYS = (ALICE_KEY, ALICE_KEY, BOB_KEY, CAROL_KEY, MALLORY_KEY, BOB_KEY)
@@ -190,5 +190,6 @@ def test_the_histories_that_hypothesis_writes_are_not_empty_ones() -> None:
         seen["destroyed"] += bool(state.destroyed)
         seen["doors"] += bool(state.links)
         seen["refused"] += bool(state.refusals)
-        seen["broken"] += any("broken" in refusal.reason for refusal in state.refusals)
+        seen["broken"] += any(refusal.reason in (FORKED, LOOSE, MISSING)
+                              for refusal in state.refusals)
     assert all(count >= 5 for count in seen.values()), sorted(seen.items())

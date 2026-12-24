@@ -24,6 +24,12 @@ from .entity import ADMIT, MOVE, Founding
 from .events import MAX_SEQ, Op
 from .place import ROLES, PlaceError, PlaceFounding, Position, PositionError
 
+# Why an author's log counts no further.
+MISSING = "an earlier event of this author has not been read, so this one waits"
+FORKED = "the author signed two events with one number, so the log counts no further"
+LOOSE = "this event does not point at its author's previous one, so the log counts no further"
+NO_REQUEST = "no such request is waiting"
+
 
 @dataclass(frozen=True)
 class Entity:
@@ -73,7 +79,16 @@ class State:
     its log that do not count (rule 5): a pair (after, until) shuts out the
     events numbered above `after` and below `until`, and an `until` of None
     means that the stretch has no end yet. `out` holds the keys that are
-    removed and not let back in at the end of the events."""
+    removed and not let back in at the end of the events.
+
+    `unread` holds the addresses whose logs the reader could not read to
+    the end, as the reader said when it asked for the replay. `gaps` maps
+    an address to the number of the first event of its log that is missing
+    though a later one was read. `unmet` holds the hashes of the requests
+    that somebody who may let others in has accepted, and that the reader
+    has not read or that wait behind a gap. A log that cannot be read
+    counts as unknown, never as empty (decision D17): see `doubted`,
+    `settled` and `in_doubt`."""
 
     place: PlaceFounding
     founded: bool = False
@@ -86,6 +101,9 @@ class State:
     records: dict[str, Founding] = field(default_factory=dict)
     bars: dict[str, list[tuple[int, int | None]]] = field(default_factory=dict)
     out: set[str] = field(default_factory=set)
+    unread: set[str] = field(default_factory=set)
+    gaps: dict[str, int] = field(default_factory=dict)
+    unmet: set[str] = field(default_factory=set)
     refusals: list[Refusal] = field(default_factory=list)
     counted: list[str] = field(default_factory=list)
 
@@ -95,6 +113,55 @@ class State:
         None if no event of the place carries the owner's founding record."""
         owner = self.records.get(self.place.owner)
         return owner.key if owner is not None else None
+
+    def keys_for(self, entity: str) -> set[str]:
+        """The keys that sign for `entity`: its own, and those of its owners
+        going up. For a thing with no owner of its own, the key of the
+        place's owner."""
+        if self.landbound(entity):
+            return {self.owner_key} if self.owner_key is not None else set()
+        keys: set[str] = set()
+        seen: set[str] = set()
+        current: str | None = entity
+        while current is not None and current not in seen and current in self.known:
+            seen.add(current)
+            key = self.known[current].founding.key
+            if key is not None:
+                keys.add(key)
+            current = self.known[current].owner
+        return keys
+
+    def standing(self, key: str) -> bool:
+        """Does `key` matter in the place as it stands? It does if it made
+        the place, is the owner's, holds a role, or signs for something that
+        is inside."""
+        return (key in (self.owner_key, self.place.place.maker)
+                or any(self.known[entity].founding.key == key for entity in self.roles)
+                or any(key in self.keys_for(entity) for entity in self.inside))
+
+    def doubted(self) -> set[str]:
+        """The keys whose logs may say more than the reader has read: those
+        the reader could not read to the end, and those with a gap, if the
+        key matters here. What these keys sign for is not known for sure."""
+        return set(self.unread) | {key for key in self.gaps if self.standing(key)}
+
+    @property
+    def settled(self) -> bool:
+        """Has the reader read all that matters: every such log to the end,
+        and every request that was accepted?"""
+        return not self.doubted() and not self.unmet
+
+    def in_doubt(self, entity: str) -> bool:
+        """Might `entity` stand otherwise than this state shows, because a
+        log that could change it was not read to the end? If the owner's log
+        is such a log, or if the reader could not even tell whether the
+        place is founded, everything in the place is in doubt."""
+        doubted = self.doubted()
+        if not doubted:
+            return False
+        if not self.founded or self.owner_key in doubted:
+            return True
+        return bool(self.keys_for(entity) & doubted)
 
     def keeping(self, owner: str) -> list[str]:
         """The ids of the known entities that are `owner`'s and in its
@@ -166,12 +233,17 @@ class State:
         return False
 
 
-def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
+def replay(place: PlaceFounding, events: Iterable[Envelope],
+           unread: Iterable[str] = ()) -> State:
     """The state of `place` after `events`.
 
     Events of other channels, and events whose signature does not verify,
     are left out as if they had not been collected. Every other event either
-    counts or is listed in the state's refusals with the reason."""
+    counts or is listed in the state's refusals with the reason.
+
+    `unread` names the addresses whose logs the reader could not read to
+    the end. Their logs count as unknown, not as empty: the state says so,
+    and its root differs from that of a reader who read everything."""
     place.validate()
     if not place.readable():
         raise PlaceError(
@@ -181,9 +253,11 @@ def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
     channel = place.channel_id()
     mine = [env for env in events if _belongs(env, channel)]
     ordered: list[Envelope] = merge_causal(mine)
-    unbroken = _unbroken(ordered)
+    unbroken, stopped = _unbroken(ordered)
     ops = {env.event_hash(): ev.parse(env.inline) for env in ordered}
-    state = State(place=place)
+    authors = {env.event_hash(): env.author for env in ordered}
+    state = State(place=place, unread=set(unread))
+    state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
     for made in ops.values():
         if made is not None and made["op"] == ev.MAKE:
             record = ev.founding_of(made)
@@ -193,7 +267,7 @@ def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
         op = ops[env.event_hash()]
         kind = op["op"] if op is not None else None
         if env.event_hash() not in unbroken:
-            reason: str | None = "the author's log is broken at or before this event"
+            reason: str | None = stopped[env.author][1]
         elif _barred(state.bars, env):
             reason = "signed after the owner's removal"
         elif op is None:
@@ -202,6 +276,8 @@ def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
             reason = "the author has been removed from the place"
         else:
             reason = _HANDLERS[op["op"]](state, env, op)
+            if reason == NO_REQUEST and _not_read(op["ask"], authors, unbroken, stopped):
+                state.unmet.add(op["ask"])
         if reason is None:
             state.counted.append(env.event_hash())
         else:
@@ -220,29 +296,54 @@ def _belongs(env: Envelope, channel: str) -> bool:
     )
 
 
-def _unbroken(events: list[Envelope]) -> set[str]:
-    """The hashes of the events that stand in an unbroken log.
+def _unbroken(events: list[Envelope]) -> tuple[set[str], dict[str, tuple[int, str]]]:
+    """The hashes of the events that stand in an unbroken log, and for each
+    author whose log stops early the number at which it stops and why.
 
     An author's log counts from its first event for as long as each event
     follows the one before: numbered one higher, pointing at it, and with no
     second event of the same number. From the first break on, nothing of
-    that author counts. A fork therefore helps nobody: whoever signs two
-    events with one number loses both and all that follow."""
+    that author counts.
+
+    A break is one of three things. A fork: two events with one number. It
+    helps nobody, because whoever signs both loses both and all that
+    follow. A loose event, which does not point at the one before. And a
+    missing event, with a later one at hand: that one is not the author's
+    fault, and the later events count once the missing one is read."""
     by_author: dict[str, dict[int, list[Envelope]]] = {}
     for env in events:
         by_author.setdefault(env.author, {}).setdefault(env.seq, []).append(env)
     unbroken: set[str] = set()
-    for log in by_author.values():
+    stopped: dict[str, tuple[int, str]] = {}
+    for author, log in by_author.items():
         previous: str | None = None
         seq = 1
-        while len(log.get(seq, [])) == 1:
-            env = log[seq][0]
-            if previous is not None and previous not in env.refs:
+        while True:
+            here = log.get(seq, [])
+            if len(here) != 1:
+                if here:
+                    stopped[author] = (seq, FORKED)
+                elif any(later > seq for later in log):
+                    stopped[author] = (seq, MISSING)
                 break
-            previous = env.event_hash()
+            if previous is not None and previous not in here[0].refs:
+                stopped[author] = (seq, LOOSE)
+                break
+            previous = here[0].event_hash()
             unbroken.add(previous)
             seq += 1
-    return unbroken
+    return unbroken, stopped
+
+
+def _not_read(request: str, authors: dict[str, str], unbroken: set[str],
+              stopped: dict[str, tuple[int, str]]) -> bool:
+    """Is `request` an event that the reader has not read, or one that waits
+    for an earlier event of its author? Either way the reader cannot tell
+    what was accepted."""
+    author = authors.get(request)
+    if author is None:
+        return True
+    return request not in unbroken and stopped[author][1] == MISSING
 
 
 def last_of(events: Iterable[Envelope], key: str) -> int:
@@ -400,7 +501,7 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
         return "the author may not let others in"
     asked = state.asks.get(op["ask"])
     if asked is None:
-        return "no such request is waiting"
+        return NO_REQUEST
     founding = state.known[asked.entity].founding
     if founding.acts:
         refused = (_role_refused(state, env.author, role)

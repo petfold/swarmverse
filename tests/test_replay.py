@@ -27,7 +27,7 @@ from ucomm.signing import sign_envelope
 from swarmverse import events
 from swarmverse.entity import Founding
 from swarmverse.place import PlaceError, PlaceFounding
-from swarmverse.replay import replay
+from swarmverse.replay import FORKED, LOOSE, MISSING, replay
 
 A, B, C, M = (who.entity_id() for who in (ALICE, BOB, CAROL, MALLORY))
 BENCH_ID, KETTLE_ID, HALL_ID = BENCH.entity_id(), KETTLE.entity_id(), HALL.place_id
@@ -440,17 +440,19 @@ def test_a_broken_log_counts_up_to_the_break() -> None:
         inline=events.encode(events.move(BENCH_ID))), ALICE_KEY)
     state = replay(HALL, [*scene.events(HALL), loose])
     assert state.inside == {} and BENCH_ID in state.known
-    assert reasons(state) == ["the author's log is broken at or before this event"]
+    assert reasons(state) == [LOOSE] and state.gaps == {}
 
 
-def test_a_gap_in_a_log_stops_it() -> None:
+def test_a_gap_in_a_log_makes_the_later_events_wait() -> None:
     scene = founded()
     scene.write(ALICE_KEY, HALL, events.make(BENCH, owner=A))
     scene.write(ALICE_KEY, HALL, events.move(BENCH_ID))
     without_third = [env for env in scene.events(HALL) if env.seq != 3]
     state = replay(HALL, without_third)
     assert state.founded and BENCH_ID not in state.known and state.inside == {}
-    assert reasons(state) == ["the author's log is broken at or before this event"]
+    assert reasons(state) == [MISSING] and state.gaps == {ALICE_ADDRESS: 3}
+    whole = replay(HALL, scene.events(HALL))         # the missing event is read
+    assert whole.refusals == [] and whole.gaps == {} and BENCH_ID in whole.inside
 
 
 def test_two_events_with_one_number_void_the_log_from_there() -> None:
@@ -467,7 +469,7 @@ def test_two_events_with_one_number_void_the_log_from_there() -> None:
                                          owner=A))), ALICE_KEY)
     state = replay(HALL, [*first, fork_a, other])
     assert state.founded and set(state.known) == {A, HALL_ID}
-    assert reasons(state) == ["the author's log is broken at or before this event"] * 2
+    assert reasons(state) == [FORKED] * 2 and state.gaps == {}
 
 
 def test_bytes_that_spell_no_event_do_not_count() -> None:

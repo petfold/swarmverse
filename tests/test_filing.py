@@ -160,6 +160,6 @@ def test_every_store_declares_the_same_words() -> None:
     declared = [name for name, _ in DECLARATIONS]
     assert declared == ["of", "frame", "east", "north", "up", "entity", "place", "acts",
                         "can-admit", "can-move", "can-own", "can-speak",
-                        "guest", "steward", "visitor", "door", "to"]
+                        "guest", "steward", "visitor", "door", "to", "unread", "doubt"]
     empty = file([])
     assert all(name in empty.dag.nodes for name in declared)

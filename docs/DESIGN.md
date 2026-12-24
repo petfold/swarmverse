@@ -511,6 +511,7 @@ A reader works out a place in four steps.
    pointing at it, and with no second event of the same number. From the
    first break on, nothing of that author counts. So a fork helps nobody:
    whoever signs two events with one number loses both and all that follow.
+   A missing event is another matter: the later ones wait for it (§9).
 3. **One order.** ucomm's rule merges the logs. An event comes after
    everything it points at, and events that do not know of each other are
    put in order by their hashes.
@@ -866,6 +867,37 @@ two readers who hold the same history hold the same 32 bytes.
 **No root for the whole world.** A root names the state of one place, or of
 the places and authors that one reader chose to read. Two readers who
 choose alike hold the same root.
+
+**Unknown is not empty** (D17). Proposed, and built on 25 December 2026
+ahead of the network. A reader who could not read an author's log to the
+end says so when it replays the place. The state then names that log, and
+so does the store: a node for the log is filed under `unread(<place>)`, so
+the root of such a reader cannot be taken for the root of one who read
+everything. What the unread key signs for is shown where it was last
+read, and marked `doubt(<place>)`: the kettle is not known, and it is not
+gone. If the owner's log is the unread one, everything in the place is in
+doubt.
+
+A reader can also see for itself that something is missing, in two ways.
+
+It holds an author's fourth event and not the third. The later events then
+wait, and count once the missing one is read. Such a gap puts the author's
+things in doubt only if the author matters in the place: made it, owns it,
+holds a role or has something inside. Otherwise a stranger could change
+the root of any place by publishing a log with a hole in it. A fork is
+different: two events with one number are the author's own doing, and that
+log counts no further (§7.5).
+
+Or it holds an accept and not the request that the accept names. Then
+somebody came in and the reader cannot say who. The store files the
+request's hash under `unread(<place>)`. Only the accept of one who may let
+others in counts for this, so a stranger cannot stir up doubt. A steward
+could, by accepting a request that nobody made; the owner's answer is to
+remove that steward from before the event (rule 5).
+
+A place that nobody founded files nothing. If its reader could not read
+all of it, the store files the place alone, marked as in doubt, with what
+was not read.
 
 **Language.** The first version would be in Python, like ucomm and OntoDAG,
 which it builds on.

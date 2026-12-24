@@ -15,6 +15,10 @@ How a fact is filed:
     what it is                entity, place, acts, can-move, can-own, ...
     the role it holds         guest(<place>), steward(<place>), visitor(<place>)
     where a door leads        door and to(<place>)
+    a log not read to the end unread(<place>), on a node log.<address>
+    an accepted request that
+    was not read              unread(<place>), on a node request.<hash>
+    what that puts in doubt   doubt(<place>)
 
 An entity is filed under its name, a dot and its id. A position names its
 frame, because `east(0m..5m)` alone would mix the rooms (section 4.3).
@@ -58,6 +62,8 @@ DECLARATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     *((role, ("graph-dimension",)) for role in sorted(ROLES)),
     ("door", ()),                               # a thing that leads to a place
     ("to", ("graph-dimension",)),               # the place a door leads to
+    ("unread", ("graph-dimension",)),           # a log of the place not read to the end
+    ("doubt", ("graph-dimension",)),            # what such a log could change
 )
 
 
@@ -81,13 +87,19 @@ class Filed:
     64 hex digits. `nodes` maps the id of each entity that is filed to the
     name it is filed under. `clashes` lists what the places disagree about;
     those claims are not in the store. `links` maps the id of each door
-    that is filed to the founding record of the place it leads to."""
+    that is filed to the founding record of the place it leads to.
+    `unread` maps the id of a place to the addresses whose logs there were
+    not read to the end; what they sign for is filed as last read, and
+    marked as in doubt. `unmet` maps the id of a place to the hashes of the
+    requests that were accepted there and that the reader has not read."""
 
     dag: Any
     root: str
     nodes: dict[str, str]
     clashes: tuple[Clash, ...] = ()
     links: dict[str, PlaceFounding] = field(default_factory=dict)
+    unread: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    unmet: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def find(self, *terms: str) -> list[str]:
         """The ids of the entities filed under all of `terms`, such as
@@ -112,14 +124,19 @@ class Filed:
 
 def file(states: Iterable[State]) -> Filed:
     """File the present facts of `states` in a fresh store in memory. Each
-    state is one place, given once; a place that nobody founded files
-    nothing."""
+    state is one place, given once. A place that nobody founded files
+    nothing, unless its reader could not read all of it: then the store
+    says so, and files no more than the place and what was not read."""
     by_channel: dict[str, State] = {}
+    unfounded: dict[str, State] = {}
     for state in states:
-        if state.place.channel_id() in by_channel:
+        channel = state.place.channel_id()
+        if channel in by_channel or channel in unfounded:
             raise ValueError("the same place is given twice")
         if state.founded:
-            by_channel[state.place.channel_id()] = state
+            by_channel[channel] = state
+        elif not state.settled:
+            unfounded[channel] = state
     channels: dict[str, list[str]] = {}
     for channel, state in by_channel.items():
         channels.setdefault(state.place.place_id, []).append(channel)
@@ -210,6 +227,41 @@ def file(states: Iterable[State]) -> Filed:
             # place it lies in (section 6.4).
             terms.add(f"of({node(land_owner)})")
 
+    # A log that could not be read counts as unknown, never as empty (D17).
+    # So the store says which logs were not read to the end and which
+    # accepted requests were not read, and its root cannot be taken for the
+    # root of a reader who read everything.
+    unread: dict[str, tuple[str, ...]] = {}
+    unmet: dict[str, tuple[str, ...]] = {}
+    logs: dict[str, set[str]] = {}
+    for channel in sorted(unfounded):
+        state = unfounded[channel]
+        place = state.place.place_id
+        if place in gone or place in places or len(channels.get(place, ())) > 1:
+            continue                            # filed, clashing or destroyed
+        foundings.setdefault(place, state.place.place)
+        owners.setdefault(place, {None})
+    for state in (*places.values(), *(unfounded[channel] for channel in sorted(unfounded))):
+        place = state.place.place_id
+        if state.settled or place not in foundings or place in gone:
+            continue
+        here = node(place)
+        doubted = sorted(set(unread.get(place, ())) | state.doubted())
+        if doubted:
+            unread[place] = tuple(doubted)
+        if state.unmet:
+            unmet[place] = tuple(sorted(set(unmet.get(place, ())) | state.unmet))
+        for address in doubted:
+            logs.setdefault(f"log.{address}", set()).add(f"unread({here})")
+        for request in state.unmet:
+            logs.setdefault(f"request.{request}", set()).add(f"unread({here})")
+        if not state.founded:
+            facts[here].add(f"doubt({here})")
+            continue
+        for entity in list(nodes):
+            if entity in state.known and state.in_doubt(entity):
+                facts[nodes[entity]].add(f"doubt({here})")
+
     dag = EagerOntoDAG(RecordStore(MemoryBytesStore()))
     prelude.apply(dag)
     for name, parents in DECLARATIONS:
@@ -220,6 +272,8 @@ def file(states: Iterable[State]) -> Filed:
         dag.put(name, ["entity"], meta=kept)   # term can name any of them
     for name in sorted(facts):
         dag.put(name, sorted(facts[name]))
+    for name in sorted(logs):
+        dag.put(name, sorted(logs[name]))
     root: str = dag.commit()
-    return Filed(dag=dag, root=root, nodes=nodes, links=links,
+    return Filed(dag=dag, root=root, nodes=nodes, links=links, unread=unread, unmet=unmet,
                  clashes=tuple(sorted(clashes, key=lambda c: (c.what, c.entity))))
