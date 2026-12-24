@@ -229,9 +229,26 @@ someone holds the key in secret lies outside the world.
 ### 5.5 Identity
 
 An entity's id comes from its founding record. That record names the maker,
-the entity's own key if it acts, and what it can do. It names nothing that
-can change. So the id holds neither the owner nor the place, and the entity
-can move, and later be given away, without becoming another entity.
+the entity's own key if it acts, what it can do, and a name that the maker
+gives it. It names nothing that can change. So the id holds neither the
+owner nor the place, and the entity can move, and later be given away,
+without becoming another entity.
+
+Built on 25 December 2026 (`src/swarmverse/entity.py`), with three choices
+that are Claude's:
+
+- **The name is part of the record.** Without it, two benches from one
+  maker would be one entity. It is a short word of lower-case letters,
+  digits and hyphens. Being part of the id it cannot change, so what people
+  call the entity later is a separate fact, for later. In a store the
+  entity is filed under its name, a dot and its id, because the name alone
+  could belong to several entities.
+- **What an entity can do is one of four words:** move itself, speak, own,
+  let others in. An entity that does not act can only own, as a company
+  does. The other three need a key.
+- **The id is the SHA-256 hash of the record** in ucomm's canonical
+  encoding, the one that gives a channel and an event their ids. A test
+  pins two ids, so that the encoding cannot drift unseen.
 
 ### 5.6 Checked in OntoDAG
 

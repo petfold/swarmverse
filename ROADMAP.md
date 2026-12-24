@@ -97,8 +97,9 @@ state (§9).
 - [x] The four scripts in `checks/` turned into tests. The scripts stay,
       because DESIGN.md cites them; `tests/test_checks.py` runs them and
       holds the results the design leans on.
-- [ ] The founding record of an entity, and its id, which holds neither the
-      owner nor the place (§5.5).
+- [x] The founding record of an entity, and its id, which holds neither the
+      owner nor the place (§5.5). The record also holds a name that the
+      maker gives, which is Claude's addition.
 - [ ] A place as a ucomm channel. Its founding record names the owner, the
       frame, the roles and OntoDAG's registry version (§7, §4.3). ucomm
       needs a "place" profile for this.
