@@ -34,9 +34,11 @@ BENCH = Founding(maker=ALICE_ADDRESS, name="bench")           # Alice's
 LAMP = Founding(maker=ALICE_ADDRESS, name="lamp")             # Alice's
 KETTLE = Founding(maker=BOB_ADDRESS, name="kettle")           # Bob's
 
-# Alice's hall: a room measured in metres.
+# Alice's hall and Alice's kitchen: two rooms measured in metres.
 HALL = PlaceFounding(place=Founding(maker=ALICE_ADDRESS, name="hall"),
                      owner=ALICE.entity_id(), frame="local")
+KITCHEN = PlaceFounding(place=Founding(maker=ALICE_ADDRESS, name="kitchen"),
+                        owner=ALICE.entity_id(), frame="local")
 
 
 class Scene:

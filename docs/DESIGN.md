@@ -538,6 +538,20 @@ The rules as built:
   or changes a role that lets others in.
 - **Speech has no event yet.** A visitor may speak (rule 2), so in this
   version a visitor is in the place and can do nothing more.
+- **Only what may own owns** (§5.6). A maker cannot name as owner an entity
+  that may not own, so a bone cannot be the dog's.
+- **An entity keeps the owner it was made with** (D16). A second making
+  that names another owner, or none, does not count. An owner must be known
+  before what it owns, so ownership cannot run in a circle.
+- **One place at a time, and one owner, across places too** (§4.3). Inside
+  one place the replay sees to both. A reader who files several places
+  together may find that they disagree: the bench is in the hall and in
+  the kitchen, or it is Alice's in one and her company's in the other.
+  Only the one who signs for the bench can cause this, by entering the
+  second place without leaving the first, or by stating two owners. The
+  reader then files neither claim and lists the clash, so the store never
+  shows a thing in two places or with two owners. The places have no
+  common order of events that could say which claim came last.
 
 Then the reader files the present facts in a fresh OntoDAG store:
 
@@ -551,7 +565,8 @@ Then the reader files the present facts in a fresh OntoDAG store:
 
 A position names its frame. This answers §4.3 and goes one step further:
 with rooms inside a house, `in(house)` with `east(0m..5m)` would still mix
-the rooms, and `frame(hall)` with `east(0m..5m)` does not. Each entity's
+the rooms, and `frame(hall)` with `east(0m..5m)` does not. The package asks
+for a position only together with its place (`Filed.within`). Each entity's
 founding record is kept with it in the store. An entity that is known but
 outside, and holds no role, is not filed: it is at home (§7.1).
 

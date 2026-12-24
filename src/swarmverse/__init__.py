@@ -7,7 +7,7 @@ from . import events
 from .author import Author, collect
 from .entity import VERBS, Founding, FoundingError, is_address, is_id
 from .events import EventError
-from .filing import Filed, file
+from .filing import Clash, Filed, file
 from .place import ROLES, RULES, PlaceError, PlaceFounding, Position, PositionError
 from .replay import Entity, Refusal, State, replay
 
@@ -18,6 +18,7 @@ __all__ = [
     "RULES",
     "VERBS",
     "Author",
+    "Clash",
     "Entity",
     "EventError",
     "Filed",

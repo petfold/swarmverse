@@ -188,10 +188,14 @@ def _make(state: State, env: Envelope, op: Op) -> str | None:
     if founding.maker != env.author:
         return "only its maker's signature makes an entity known"
     if entity in state.known:
+        if state.known[entity].owner != owner:
+            return "an entity keeps the owner it was made with"
         return "this entity is known here already"
     if owner is not None:
         if owner not in state.known:
             return "the owner named is not known here"
+        if not state.known[owner].founding.may_own:
+            return "the owner named may not own"
         if not state.acts_for(env.author, owner):
             return "the maker does not act for the owner named"
     if entity == state.place.place_id:

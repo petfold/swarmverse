@@ -16,7 +16,12 @@ How a fact is filed:
     the role it holds         guest(<place>), steward(<place>), visitor(<place>)
 
 An entity is filed under its name, a dot and its id. A position names its
-frame, because `east(0m..5m)` alone would mix the rooms (section 4.3)."""
+frame, because `east(0m..5m)` alone would mix the rooms (section 4.3).
+
+OntoDAG would take a thing in two unrelated places, and a thing with two
+owners. The world does not (decision D16). Inside one place the replay sees
+to that. Where a reader files several places together and they disagree
+about an entity, `file` files neither claim and reports the clash."""
 
 from __future__ import annotations
 
@@ -28,9 +33,12 @@ from ontodag import prelude
 from ontodag.eager import EagerOntoDAG
 from recordstore import MemoryBytesStore, RecordStore
 
-from .entity import VERBS
-from .place import AXES, LOCAL, ROLES
+from .entity import VERBS, Founding
+from .place import AXES, LOCAL, ROLES, Position
 from .replay import State
+
+TWO_PLACES = "in two places at once"
+TWO_OWNERS = "two owners"
 
 # What every store declares before any fact, so that equal facts give equal
 # roots: the two relations beside OntoDAG's own `in`, the axes of a local
@@ -48,14 +56,28 @@ DECLARATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 @dataclass(frozen=True)
+class Clash:
+    """Places that were filed together disagree about `entity`. `what` says
+    how, and `between` holds the ids they name: the places for an entity in
+    two places at once, the owners for an entity with two owners (an empty
+    string stands for "no owner")."""
+
+    what: str
+    entity: str
+    between: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Filed:
     """The facts of one or more places as a store. `root` names the state:
     64 hex digits. `nodes` maps the id of each entity that is filed to the
-    name it is filed under."""
+    name it is filed under. `clashes` lists what the places disagree about;
+    those claims are not in the store."""
 
     dag: Any
     root: str
     nodes: dict[str, str]
+    clashes: tuple[Clash, ...] = ()
 
     def find(self, *terms: str) -> list[str]:
         """The ids of the entities filed under all of `terms`, such as
@@ -69,57 +91,81 @@ class Filed:
         """Like `find`, but the short names of the entities."""
         return [self.nodes[entity].split(".")[0] for entity in self.find(*terms)]
 
+    def within(self, place: str, **ranges: str) -> list[str]:
+        """The ids of the entities whose position in the frame of the place
+        with id `place` lies within `ranges`, such as east="0m..5m". A local
+        position needs its place (section 4.3), so this is the way to ask
+        for one."""
+        frame = f"frame({self.nodes[place]})"
+        return self.find(frame, *(f"{axis}({span})" for axis, span in sorted(ranges.items())))
+
 
 def file(states: Iterable[State]) -> Filed:
     """File the present facts of `states` in a fresh store in memory."""
+    founded = [state for state in states if state.founded]   # the others nobody signed for
+    foundings: dict[str, Founding] = {}
+    owners: dict[str, set[str | None]] = {}
+    for state in founded:
+        for entity, known in state.known.items():
+            foundings[entity] = known.founding
+            owners.setdefault(entity, set()).add(known.owner)
+    where: dict[str, list[tuple[str, Position | None]]] = {}
+    for state in founded:
+        for entity, position in state.inside.items():
+            where.setdefault(entity, []).append((state.place.place_id, position))
+
+    clashes = [Clash(TWO_OWNERS, entity, tuple(sorted(owner or "" for owner in named)))
+               for entity, named in owners.items() if len(named) > 1]
+    clashes += [Clash(TWO_PLACES, entity, tuple(sorted(place for place, _ in places)))
+                for entity, places in where.items() if len(places) > 1]
+
     facts: dict[str, set[str]] = {}
-    meta: dict[str, dict[str, Any]] = {}
     nodes: dict[str, str] = {}
-    for state in states:
-        _collect(state, facts, meta, nodes)
-    dag = EagerOntoDAG(RecordStore(MemoryBytesStore()))
-    prelude.apply(dag)
-    for name, parents in DECLARATIONS:
-        dag.put(name, list(parents))
-    for name in sorted(facts):                 # every entity first, so that a
-        dag.put(name, ["entity"], meta=meta[name])     # term can name any of them
-    for name in sorted(facts):
-        dag.put(name, sorted(facts[name]))
-    root: str = dag.commit()
-    return Filed(dag=dag, root=root, nodes=nodes)
-
-
-def _collect(state: State, facts: dict[str, set[str]], meta: dict[str, dict[str, Any]],
-             nodes: dict[str, str]) -> None:
-    """Add what `state` says to `facts`: for each entity, by the name it is
-    filed under, the terms it is filed under."""
-    if not state.founded:
-        return                                  # nobody has signed for this place
 
     def node(entity: str) -> str:
-        founding = state.known[entity].founding
+        """The name `entity` is filed under; files what it is on first use."""
+        founding = foundings[entity]
         name = founding.node()
         if name not in facts:
             nodes[entity] = name
-            meta[name] = founding.to_json()
             facts[name] = {"entity"} | {f"can-{verb}" for verb in founding.can}
             if founding.acts:
                 facts[name].add("acts")
-            owner = state.known[entity].owner
+            (owner,) = owners[entity] if len(owners[entity]) == 1 else (None,)
             if owner is not None:
                 facts[name].add(f"of({node(owner)})")
         return name
 
-    here = node(state.place.place_id)
-    facts[here].add("place")
-    meta[here] = {**meta[here], "channel": state.place.channel_id(),
-                  "frame": state.place.frame, "roles": list(state.place.roles),
-                  "rules": state.place.rules, "registry": state.place.registry}
-    for entity, position in state.inside.items():
-        terms = facts[node(entity)]
+    meta: dict[str, dict[str, Any]] = {}
+    for state in founded:
+        here = node(state.place.place_id)
+        facts[here].add("place")
+        meta[here] = {"channel": state.place.channel_id(), "frame": state.place.frame,
+                      "roles": list(state.place.roles), "rules": state.place.rules,
+                      "registry": state.place.registry}
+        for entity, role in state.roles.items():
+            facts[node(entity)].add(f"{role}({here})")
+    for entity, places in where.items():
+        if len(places) > 1:
+            node(entity)                        # filed, and in neither place
+            continue
+        ((place, position),) = places
+        terms, here = facts[node(entity)], node(place)
         terms.add(f"in({here})")
         if position is not None:
             terms.add(f"frame({here})")
             terms.update(f"{axis}({span})" for axis, span in position)
-    for entity, role in state.roles.items():
-        facts[node(entity)].add(f"{role}({here})")
+
+    dag = EagerOntoDAG(RecordStore(MemoryBytesStore()))
+    prelude.apply(dag)
+    for name, parents in DECLARATIONS:
+        dag.put(name, list(parents))
+    by_name = {name: entity for entity, name in nodes.items()}
+    for name in sorted(facts):                 # every entity first, so that a
+        kept = {**foundings[by_name[name]].to_json(), **meta.get(name, {})}
+        dag.put(name, ["entity"], meta=kept)   # term can name any of them
+    for name in sorted(facts):
+        dag.put(name, sorted(facts[name]))
+    root: str = dag.commit()
+    return Filed(dag=dag, root=root, nodes=nodes,
+                 clashes=tuple(sorted(clashes, key=lambda c: (c.what, c.entity))))

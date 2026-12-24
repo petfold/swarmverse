@@ -110,8 +110,10 @@ state (§9).
       of its own, one for each place, kept in the author's record store.
 - [x] Replay: the channel's order, then the present facts, then an OntoDAG
       store with `in`, `of` and positions, then a root (§7.5, §9).
-- [ ] The world's own rules, checked at replay: one place at a time, at
-      most one owner, and only what may own owns (§4.3, §5.6, §6.3).
+- [x] The world's own rules, checked at replay: one place at a time, at
+      most one owner, and only what may own owns (§4.3, §5.6, §6.3, §7.5).
+      Where places that are read together disagree about an entity, neither
+      claim is filed and the clash is listed.
 - [ ] A thing with no owner of its own belongs to the owner of the place
       (§6.4).
 - [ ] Home as the owner's keeping, and removal that sends things home
