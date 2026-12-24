@@ -740,8 +740,11 @@ steward goes on giving out roles.
   event of the key with a higher number counts, wherever the merge puts it
   and whatever it points at. A log is one chain with one event for each
   number (§7.5), so the number settles exactly what counts. The owner
-  names the newest event of the removed one that it has read. What the
-  owner had not read does not count.
+  names the last event of the removed one that stands in an unbroken log
+  as the owner has read it. That is not always the highest number read:
+  an author who expects to be removed can publish a far number and leave
+  those below it unsigned, to fill them in later. What the owner had not
+  read does not count.
 - **The bar falls on the key,** under every name it acts by, because the
   world sees keys (§5.4).
 - **It is read from the owner's log alone.** That log is one chain, so the
@@ -814,8 +817,8 @@ act from this machine. One command is one signed event, or a view:
 - **Going through a door tries the entry first.** A door gives no consent
   (§7.8), so the command checks that the entry would count before anybody
   leaves. Nobody is left outside both rooms.
-- **A removal names the newest event that the home holds** of the one
-  removed (§7.7).
+- **A removal names the last event of the one removed that stands in an
+  unbroken log** at this home (§7.7).
 - **The keys are plain files.** That is enough for trying the world out,
   and it is said in the help text. Keys held safely, for instance by the
   Freedom browser, come with M4.

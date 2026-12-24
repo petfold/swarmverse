@@ -204,7 +204,8 @@ class World:
 
     def removal(self, place: str, name: str) -> Op:
         """The event with which the owner of `place` removes `name`. For one
-        who acts it names the newest of their events that this home holds."""
+        who acts it names the last of their events that stands in an
+        unbroken log at this home."""
         founding = self.entity(name)
         if founding.key is None:
             return ev.remove(founding.entity_id())

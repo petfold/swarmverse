@@ -358,10 +358,17 @@ def _not_read(request: str, authors: dict[str, str], unbroken: set[str],
 
 
 def last_of(events: Iterable[Envelope], key: str) -> int:
-    """The number of the newest event among `events` that `key` signed, or 0
-    if there is none. An owner who removes the holder of `key` passes what
-    it has read of the place, and names this number in the removal."""
-    return max((env.seq for env in events if env.author == key), default=0)
+    """The number of the last event of `key` among `events` that stands in
+    its unbroken log, or 0 if there is none. `events` are those of one
+    place. An owner who removes the holder of `key` passes what it has read
+    of the place, and names this number in the removal.
+
+    It is not the highest number read. An author who expects to be removed
+    can publish a far number and leave those below it unsigned. A removal
+    that named the far number would accept whatever fills the hole later."""
+    mine = [env for env in events if env.author == key and _belongs(env, env.channel)]
+    unbroken, _ = _unbroken(mine)
+    return max((env.seq for env in mine if env.event_hash() in unbroken), default=0)
 
 
 def _bars(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | None],

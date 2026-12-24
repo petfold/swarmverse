@@ -297,3 +297,46 @@ def test_only_the_owner_of_the_place_shuts_anyone_out() -> None:
     assert state.bars == {} and state.out == set()
     assert state.founded and B in state.inside
     assert ALICE_ADDRESS not in state.bars
+
+
+def test_a_removal_names_the_end_of_the_unbroken_log_not_the_highest_number() -> None:
+    """Bob, a steward who expects to be removed, publishes an event numbered
+    1000 and leaves 3 to 999 unsigned. Alice's removal names 2, the last
+    event that stands in his unbroken log. When Bob fills the hole after the
+    removal, pointing only at old history, his events do not count."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import sign_envelope
+
+    def bob_signs(seq: int, op, refs):  # type: ignore[no-untyped-def]
+        return sign_envelope(Envelope(
+            channel=HALL.channel_id(), author=BOB_ADDRESS, seq=seq, kind=EventKind.CONTROL,
+            refs=tuple(sorted(refs)), inline=events.encode(op)), BOB_KEY)
+
+    scene = founded()
+    scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    yes = scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="steward"))
+    far = bob_signs(1000, events.leave(B), [asked.event_hash()])
+    read_by_alice = [*scene.events(HALL), far]
+    assert last_of(read_by_alice, BOB_ADDRESS) == 2
+    scene.write(ALICE_KEY, HALL,
+                events.remove(B, last=last_of(read_by_alice, BOB_ADDRESS)), seen=read_by_alice)
+    late = bob_signs(3, events.give(C, "guest"), [asked.event_hash(), yes.event_hash()])
+    state = replay(HALL, [*scene.events(HALL), far, late])
+    assert state.bars == {BOB_ADDRESS: [(2, None)]}
+    assert state.roles == {} and late.event_hash() not in state.counted
+    assert [r.reason for r in state.refusals if r.event == late.event_hash()] == [RULE_5]
+
+
+def test_last_of_skips_events_that_are_not_signed_by_their_author() -> None:
+    scene = with_bob()
+    read = scene.events(HALL)
+    newest = max(env.seq for env in read if env.author == BOB_ADDRESS)
+    assert last_of(read, BOB_ADDRESS) == newest
+    forged = [env for env in read if env.author == ALICE_ADDRESS][-1]
+    from dataclasses import replace
+
+    fake = replace(forged, author=BOB_ADDRESS, seq=newest + 1)
+    assert last_of([*read, fake], BOB_ADDRESS) == newest
+    assert last_of(read, "0x" + "00" * 20) == 0
