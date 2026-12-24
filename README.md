@@ -6,8 +6,9 @@ single party. The work is about the state of the world itself, that is,
 what exists, where it is and whose it is. 3D scenes and other displays are
 views of that state, and they come later.
 
-**Status: design.** Nothing is built yet. The project was called metaswarm
-until 24 December 2026.
+**Status: early.** The design is written down, and a first version that
+runs in memory is being built (M1 in the roadmap). Nothing is on Swarm yet.
+The project was called metaswarm until 24 December 2026.
 
 ## The idea in brief
 
@@ -31,6 +32,8 @@ until 24 December 2026.
 - [docs/DESIGN.md](docs/DESIGN.md): the design so far. It marks what is
   decided, what is proposed and what is open.
 - [ROADMAP.md](ROADMAP.md): the steps, with tick boxes.
+- [src/swarmverse](src/swarmverse): the Python package, with its tests in
+  [tests/](tests).
 - [checks/](checks): four small scripts that run the claims the design
   makes about the libraries under it.
 
@@ -45,10 +48,22 @@ until 24 December 2026.
 - [swarmfs](https://github.com/petfold/swarmfs) reaches a Bee node and
   signs.
 
-## Running the checks
+## Running it
 
 ```sh
-pip install ucomm ontodag
+pip install -e ".[test]"
+pytest
+```
+
+This installs ucomm, recordstore and OntoDAG together. ucomm comes from
+GitHub by commit, because the ucomm on PyPI (0.0.1) still signs with
+another library. Python 3.11 or later is needed.
+
+## Running the checks
+
+With the package installed:
+
+```sh
 python checks/space_compat.py      # OntoDAG's space, as a world needs it
 python checks/ownership.py         # ownership written like containment
 python checks/capacities.py        # who acts, who may own, who is owned

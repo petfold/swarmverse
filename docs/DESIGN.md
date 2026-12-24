@@ -544,12 +544,15 @@ there.
 
 ### Smaller points, for when building starts
 
-- ucomm is moving its signing from the `swarm-bee` library to the signer in
-  `swarmfs`, which OntoDAG and recordstore already use (Peter, 24 December
-  2026). Addresses and signatures stay the same, byte for byte, and the
-  end-to-end check runs with either.
-- No package pulls in ucomm, recordstore and OntoDAG together yet. The
-  README says how to run the checks.
+- ucomm's main branch signs with the signer in `swarmfs`, which OntoDAG
+  and recordstore already use (Peter, 24 December 2026), and since 25
+  December it takes one spelling of a signature. Addresses and signatures
+  stay the same, byte for byte. The ucomm on PyPI (0.0.1) still signs with
+  the `swarm-bee` library.
+- swarmverse's own package pulls in ucomm, recordstore and OntoDAG
+  together. It takes ucomm from GitHub by commit until a ucomm with the new
+  signing is released, and it cannot be released to PyPI itself before
+  that.
 - ucomm's list of channel profiles has no "place". The check leaves the
   profile unset.
 - The rule that turns one of worldwatch's H3 cells into a rectangle.

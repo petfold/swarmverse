@@ -90,9 +90,10 @@ Nothing is waiting for a decision.
 No network. recordstore's in-memory store lies under the logs and under the
 state (§9).
 
-- [ ] A Python package with tests, laid out like ucomm and OntoDAG. It
-      depends on ucomm, recordstore and OntoDAG, which no package pulls in
-      together today (§11, smaller points).
+- [x] A Python package with tests, laid out like ucomm and OntoDAG. It
+      depends on ucomm, recordstore and OntoDAG, which no other package
+      pulls in together (§11, smaller points). CI runs the tests, ruff and
+      mypy on Python 3.11 and 3.12.
 - [ ] The four scripts in `checks/` turned into tests.
 - [ ] The founding record of an entity, and its id, which holds neither the
       owner nor the place (§5.5).

@@ -1,0 +1,57 @@
+[project.urls]
+Homepage = "https://github.com/petfold/swarmverse"
+Repository = "https://github.com/petfold/swarmverse"
+Issues = "https://github.com/petfold/swarmverse/issues"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swarmverse"
+version = "0.0.1"
+description = "A shared virtual world on Swarm: the state of the world first"
+requires-python = ">=3.11"
+keywords = ["swarm", "ethereum", "web3", "bee", "virtual-world", "metaverse", "decentralised", "ontodag", "ucomm"]
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+authors = [{ name = "Peter Foldiak" }]
+# The three libraries the world stands on (docs/DESIGN.md, section 10), which
+# no other package pulls in together. ucomm comes from GitHub by commit: the
+# ucomm on PyPI (0.0.1) still signs with swarm-bee, and this commit is the
+# first that signs with swarmfs and takes one spelling of a signature. A
+# released ucomm takes its place here, and PyPI refuses a package with a
+# direct reference, so swarmverse cannot be released before that.
+dependencies = [
+    "ucomm @ git+https://github.com/petfold/ucomm@530911953af87c200c0eeb7319a1334db6f30c77",
+    "ontodag>=0.35.1",
+    "recordstore>=0.26.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "hypothesis>=6", "mypy>=1.10", "ruff>=0.5"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["ucomm.*", "ontodag.*", "recordstore.*", "swarmfs.*"]
+ignore_missing_imports = true
+follow_untyped_imports = false
+
+[tool.ruff]
+line-length = 96
+
+[tool.ruff.lint]
+# Named, so that a new version of ruff does not change what CI asks for.
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# The check scripts stay as docs/DESIGN.md cites them.
+"checks/*" = ["E501", "I001"]
