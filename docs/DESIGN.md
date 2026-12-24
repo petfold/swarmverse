@@ -463,6 +463,36 @@ A position gives a range for each axis, such as east `1m..2m` and north
 gives equal ranges one spelling. A single point is refused, because the
 width of a range is its precision (§4.2).
 
+### 7.4 The events
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/events.py` and
+`src/swarmverse/author.py`).
+
+An event is one signed ucomm envelope in the place's channel. What it says
+is a small JSON object:
+
+| Event | What it says | Whose signature makes it count |
+|---|---|---|
+| make | Here is an entity: its founding record, and its owner if it has one. | The maker's |
+| ask | Let this entity into the place, at this position if one is given. | Whoever acts for the entity |
+| accept | Yes to that request. An entity that acts comes in with a role. | The owner's, or a steward's |
+| move | This entity is now here, or at this position. | Whoever acts for the entity, within their role |
+| leave | This entity leaves the place. | Whoever acts for the entity |
+| remove | The owner sends this entity out, and names the last of its events that the owner accepts. | The owner's |
+| give, withdraw | This entity holds this role from now on, or none. | The owner's, or a steward's for a lesser role |
+| destroy | This entity is no more. | The owner of the entity |
+
+Three points about their form:
+
+- **One spelling.** The object travels as canonical JSON, and bytes that
+  spell the same object another way are read as no event. ucomm's signature
+  has one spelling too, so one event has one hash.
+- **A log is a chain.** Every event points at its author's previous event
+  in the place, and at the newest events its author has read. An event
+  counts as later than everything it points at.
+- **An unknown kind of event does not count.** The version of the rules in
+  the founding record (§7.3) says which kinds there are.
+
 ## 8. The real world
 
 **Decided:** the three words below (D11, D22). **Proposed:** the rest of

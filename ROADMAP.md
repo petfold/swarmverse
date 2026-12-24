@@ -105,8 +105,9 @@ state (§9).
 - [ ] A "place" profile in ucomm. M1 does not wait for it: the channel
       leaves the profile unset and carries the hash of the founding record
       in its nonce (§7.3).
-- [ ] The events: make, ask to enter and accept, move, leave, remove, give
-      and withdraw a role, destroy.
+- [x] The events: make, ask to enter and accept, move, leave, remove, give
+      and withdraw a role, destroy (§7.4). An author signs them into a log
+      of its own, one for each place, kept in the author's record store.
 - [ ] Replay: the channel's order, then the present facts, then an OntoDAG
       store with `in`, `of` and positions, then a root (§9).
 - [ ] The world's own rules, checked at replay: one place at a time, at
