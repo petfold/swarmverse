@@ -770,7 +770,10 @@ steward goes on giving out roles.
   a request made for the removed one. A steward cannot give it. The
   removed one's events count again from the first that has the owner's
   word in its past. What the removed one signed before it could have read
-  that word stays dead, even if it is shown later.
+  that word stays dead, even if it is shown later. If the owner removed
+  somebody before they showed up, the place does not know them and there
+  is nobody to hold a role. The owner's word still lets them back: they
+  make themselves known and ask.
 - **Of two removals in a row, the lower number holds.**
 - **An accepted event can still fall after the removal** in the merged
   order, if the owner named it without pointing at it. It finds its author

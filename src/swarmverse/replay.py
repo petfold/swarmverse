@@ -712,6 +712,15 @@ def _give(state: State, env: Envelope, op: Op) -> str | None:
     if not state.may(env.author, ADMIT):
         return "the author may not give roles here"
     if entity not in state.known:
+        shut_out = state.records.get(entity)
+        if (env.author == state.owner_key and shut_out is not None
+                and shut_out.key in state.out):
+            # The owner removed this one before it showed up, so its making
+            # does not count and it is not known. The owner's word still
+            # lets it back: it can make itself known and ask. It holds no
+            # role until then.
+            state.out.discard(shut_out.key)
+            return None
         return "this entity is not known here"
     if not state.known[entity].founding.acts:
         return "a thing takes no role"

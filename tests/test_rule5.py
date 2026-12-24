@@ -340,3 +340,25 @@ def test_last_of_skips_events_that_are_not_signed_by_their_author() -> None:
     fake = replace(forged, author=BOB_ADDRESS, seq=newest + 1)
     assert last_of([*read, fake], BOB_ADDRESS) == newest
     assert last_of(read, "0x" + "00" * 20) == 0
+
+
+def test_the_owner_can_take_back_a_removal_that_came_before_the_removed_showed_up() -> None:
+    """Alice shuts Bob out before his first event counts, so the hall does
+    not know him. Then she changes her mind. Her word lets him back, though
+    there is nobody yet to hold the role: Bob makes himself known, asks,
+    and gets it."""
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB), seen=[])
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=0))
+    assert scene.replay(HALL).out == {BOB_ADDRESS}
+    scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    state = scene.replay(HALL)
+    assert state.out == set() and state.roles == {} and B not in state.known
+    assert state.bars == {BOB_ADDRESS: [(0, None)]}       # none of his events has her word yet
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    state = scene.replay(HALL)
+    assert state.roles == {B: "guest"} and B in state.inside
+    assert state.bars == {BOB_ADDRESS: [(0, 2)]} and state.out == set()
+    assert reasons(state) == [RULE_5]                     # only his first, shut-out making
