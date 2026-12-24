@@ -121,8 +121,8 @@ state (§9).
       with it.
 - [x] The removal that wins: nothing signed after it counts (§7, rule 5;
       §7.7). A test runs the attack that the rule is there to stop.
-- [ ] A test that the same events, arriving in any order, give the same
-      root.
+- [x] A test that the same events, arriving in any order, give the same
+      root: a property test over generated histories (§7.5).
 - [ ] Two rooms measured in metres, with a door between them (D19).
 - [ ] A command line for people (D18).
 - [ ] A place's store served to AI agents through OntoDAG's MCP tools

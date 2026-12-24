@@ -514,7 +514,12 @@ A reader works out a place in four steps.
    counts or is refused, and the reader keeps the reason for each refusal.
 
 The result depends only on the set of events, never on the order in which
-they reached the reader.
+they reached the reader. `tests/test_any_order.py` checks this on histories
+that Hypothesis writes: four key holders who have each read only part of
+what the others wrote, with forks, gaps and altered events mixed in. Any
+order of arrival, with events arriving twice, gives the same state and the
+same root. A second test checks that a stranger who holds no role cannot
+change the root of the place, whatever the stranger signs.
 
 The rules as built:
 
