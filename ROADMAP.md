@@ -119,7 +119,8 @@ state (§9).
 - [x] Home as the owner's keeping, and removal that sends things home
       (§7.1, §7.6, D29). Destroying, which is the owner's alone, is built
       with it.
-- [ ] The removal that wins: nothing signed after it counts (§7, rule 5).
+- [x] The removal that wins: nothing signed after it counts (§7, rule 5;
+      §7.7). A test runs the attack that the rule is there to stop.
 - [ ] A test that the same events, arriving in any order, give the same
       root.
 - [ ] Two rooms measured in metres, with a door between them (D19).

@@ -66,7 +66,13 @@ class State:
     holds the requests to enter that wait for an answer, by the hash of the
     asking event. `destroyed` holds the ids of the entities that are no
     more. `records` holds every founding record that the place's events
-    carry, by id, whether or not its making counted."""
+    carry, by id, whether or not its making counted.
+
+    `bars` holds, for each key that the owner has removed, the stretches of
+    its log that do not count (rule 5): a pair (after, until) shuts out the
+    events numbered above `after` and below `until`, and an `until` of None
+    means that the stretch has no end yet. `out` holds the keys that are
+    removed and not let back in at the end of the events."""
 
     place: PlaceFounding
     founded: bool = False
@@ -76,6 +82,8 @@ class State:
     asks: dict[str, Ask] = field(default_factory=dict)
     destroyed: set[str] = field(default_factory=set)
     records: dict[str, Founding] = field(default_factory=dict)
+    bars: dict[str, list[tuple[int, int | None]]] = field(default_factory=dict)
+    out: set[str] = field(default_factory=set)
     refusals: list[Refusal] = field(default_factory=list)
     counted: list[str] = field(default_factory=list)
 
@@ -178,13 +186,18 @@ def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
         if made is not None and made["op"] == ev.MAKE:
             record = ev.founding_of(made)
             state.records[record.entity_id()] = record
+    state.bars = _bars(place, ordered, ops, unbroken, state.records)
     for env in ordered:
         op = ops[env.event_hash()]
         kind = op["op"] if op is not None else None
         if env.event_hash() not in unbroken:
             reason: str | None = "the author's log is broken at or before this event"
+        elif _barred(state.bars, env):
+            reason = "signed after the owner's removal"
         elif op is None:
             reason = "not an event that this version of the rules knows"
+        elif env.author in state.out:
+            reason = "the author has been removed from the place"
         else:
             reason = _HANDLERS[op["op"]](state, env, op)
         if reason is None:
@@ -228,6 +241,93 @@ def _unbroken(events: list[Envelope]) -> set[str]:
             unbroken.add(previous)
             seq += 1
     return unbroken
+
+
+def last_of(events: Iterable[Envelope], key: str) -> int:
+    """The number of the newest event among `events` that `key` signed, or 0
+    if there is none. An owner who removes the holder of `key` passes what
+    it has read of the place, and names this number in the removal."""
+    return max((env.seq for env in events if env.author == key), default=0)
+
+
+def _bars(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | None],
+          unbroken: set[str], records: dict[str, Founding],
+          ) -> dict[str, list[tuple[int, int | None]]]:
+    """Rule 5: which events the owner's removals shut out.
+
+    The owner's removal of one who acts names the number of the last event
+    of that key which the owner accepts. No event of the key with a higher
+    number counts, wherever it falls in the order and whatever it points
+    at. So nobody removed can go on acting by pointing at older history.
+
+    The key stays shut out until the owner gives one of its entities a role
+    again, or accepts a request for one. Its events count again from the
+    first that has the owner's new word in its past: what the removed one
+    signed before it could have read that word stays dead.
+
+    All this is read from the owner's own log, which is one chain, and from
+    what points at what. It does not depend on where the merge puts an
+    event, so the removed one cannot move it."""
+    owner = records.get(place.owner)
+    if owner is None or owner.key is None:
+        return {}
+    signed_by = {env.event_hash(): env for env in ordered}
+    pointed_at_by: dict[str, list[str]] = {}
+    for env in ordered:
+        for ref in env.refs:
+            pointed_at_by.setdefault(ref, []).append(env.event_hash())
+
+    def first_after(word: Envelope, key: str, after: int) -> int | None:
+        """The lowest number above `after` of an event of `key` that counts
+        in its log and has `word` in its past."""
+        found: int | None = None
+        seen = {word.event_hash()}
+        todo = [word.event_hash()]
+        while todo:
+            for later in pointed_at_by.get(todo.pop(), ()):
+                if later in seen:
+                    continue
+                seen.add(later)
+                todo.append(later)
+                env = signed_by[later]
+                if (env.author == key and env.seq > after and later in unbroken
+                        and (found is None or env.seq < found)):
+                    found = env.seq
+        return found
+
+    bars: dict[str, list[tuple[int, int | None]]] = {}
+    shut: dict[str, int] = {}
+    log = sorted((env for env in ordered
+                  if env.author == owner.key and env.event_hash() in unbroken),
+                 key=lambda env: env.seq)
+    for env in log:
+        op = ops[env.event_hash()]
+        if op is None:
+            continue
+        if op["op"] == ev.REMOVE and op["last"] is not None:
+            removed = records.get(op["entity"])
+            if removed is not None and removed.key is not None and removed.key != owner.key:
+                last: int = op["last"]
+                shut[removed.key] = min(last, shut.get(removed.key, last))
+            continue
+        entity: str | None = None
+        if op["op"] == ev.GIVE:
+            entity = op["entity"]
+        elif op["op"] == ev.ACCEPT:
+            asked = ops.get(op["ask"])
+            entity = asked["entity"] if asked is not None and asked["op"] == ev.ASK else None
+        back = records.get(entity) if entity is not None else None
+        if back is not None and back.key in shut:
+            after = shut.pop(back.key)
+            bars.setdefault(back.key, []).append((after, first_after(env, back.key, after)))
+    for key, after in shut.items():
+        bars.setdefault(key, []).append((after, None))
+    return bars
+
+
+def _barred(bars: dict[str, list[tuple[int, int | None]]], env: Envelope) -> bool:
+    return any(env.seq > after and (until is None or env.seq < until)
+               for after, until in bars.get(env.author, ()))
 
 
 def _position(state: State, at: object) -> Position | None:
@@ -301,7 +401,8 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
         return "no such request is waiting"
     founding = state.known[asked.entity].founding
     if founding.acts:
-        refused = _role_refused(state, env.author, role)
+        refused = (_role_refused(state, env.author, role)
+                   or _still_out(state, env.author, founding))
         if refused is not None:
             return refused
     elif role is not None:
@@ -310,6 +411,7 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
     state.inside[asked.entity] = asked.at
     if role is not None:
         state.roles[asked.entity] = role
+        state.out.discard(founding.key or "")
     return None
 
 
@@ -369,10 +471,13 @@ def _give(state: State, env: Envelope, op: Op) -> str | None:
         return "a thing takes no role"
     if entity == state.place.owner:
         return "the owner needs no role"
-    refused = _role_refused(state, env.author, op["role"]) or _above(state, env.author, entity)
+    refused = (_role_refused(state, env.author, op["role"])
+               or _above(state, env.author, entity)
+               or _still_out(state, env.author, state.known[entity].founding))
     if refused is not None:
         return refused
     state.roles[entity] = op["role"]
+    state.out.discard(state.known[entity].founding.key or "")
     return None
 
 
@@ -388,6 +493,13 @@ def _withdraw(state: State, env: Envelope, op: Op) -> str | None:
         if refused is not None:
             return refused
     del state.roles[entity]
+    return None
+
+
+def _still_out(state: State, author: str, founding: Founding) -> str | None:
+    """Only the owner's own word lets back in one whom the owner removed."""
+    if founding.key in state.out and author != state.owner_key:
+        return "only the owner lets a removed one back in"
     return None
 
 
@@ -424,19 +536,21 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
         del state.inside[entity]
         _forget_asks(state, entity)
         return None
-    if last is None:
+    key = record.key
+    if last is None or key is None:
         return "the removal of one who acts names the last of its events that counts"
-    if record.key == state.owner_key:
+    if key == state.owner_key:
         return "the owner of the place is not removed from it"
     # The one who acts goes, and with it everything that only its key could
     # take out again: otherwise those things would be trapped (rule 4).
-    gone = {known for known in state.known if state.first_key(known) == record.key}
+    gone = {known for known in state.known if state.first_key(known) == key}
     for known in gone:
         state.inside.pop(known, None)
         state.roles.pop(known, None)
     for asked in [key for key, ask in state.asks.items()
-                  if ask.author == record.key or ask.entity in gone]:
+                  if ask.author == key or ask.entity in gone]:
         del state.asks[asked]
+    state.out.add(key)
     return None
 
 

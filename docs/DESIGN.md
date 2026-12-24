@@ -620,6 +620,49 @@ replay applies them.
   files such an entity in none of them and lists the places that still
   show it.
 
+### 7.7 The removal that wins
+
+**Proposed.** Built on 25 December 2026. This is rule 5 as the replay
+applies it.
+
+The danger is the one that Matrix met. The merge puts events that do not
+know of each other in order by their hashes. Bob, once removed, can keep
+signing events that point only at old history, as if he had not read the
+removal. The merge then puts some of them before the removal, where his
+old role still holds. `tests/test_rule5.py` runs this attack: a removed
+steward goes on giving out roles.
+
+- **A removal names a number.** The owner's removal of one who acts names
+  the number of the last event of that key which the owner accepts. No
+  event of the key with a higher number counts, wherever the merge puts it
+  and whatever it points at. A log is one chain with one event for each
+  number (§7.5), so the number settles exactly what counts. The owner
+  names the newest event of the removed one that it has read. What the
+  owner had not read does not count.
+- **The bar falls on the key,** under every name it acts by, because the
+  world sees keys (§5.4).
+- **It is read from the owner's log alone.** That log is one chain, so the
+  owner's removals have one order. Which events are shut out follows from
+  that log and from what points at what. It does not depend on where the
+  merge puts an event, so the removed one cannot shift it. A removal needs
+  no more than the owner's signature, and can shut out someone who has not
+  shown up yet.
+- **Only the owner's word brings the removed back:** a new role, or yes to
+  a request made for the removed one. A steward cannot give it. The
+  removed one's events count again from the first that has the owner's
+  word in its past. What the removed one signed before it could have read
+  that word stays dead, even if it is shown later.
+- **Of two removals in a row, the lower number holds.**
+- **An accepted event can still fall after the removal** in the merged
+  order, if the owner named it without pointing at it. It finds its author
+  with no standing and does nothing.
+- **The owner's own key cannot be shut out.**
+
+One cost is known. An author who signs two events with one number is shut
+out of the place from that number on (§7.5). A removed author who did so
+cannot be brought back under that key. A way for the owner to pardon such
+a fork can come with a later version of the rules.
+
 ## 8. The real world
 
 **Decided:** the three words below (D11, D22). **Proposed:** the rest of

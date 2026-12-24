@@ -1,0 +1,299 @@
+"""Rule 5: the owner's removal wins. A removal names the last of the removed
+one's events that it accepts, and nothing signed after that counts in the
+place, whatever its author claims to have seen (docs/DESIGN.md, section 7).
+
+Matrix had to add such a guard against banned users who kept posting by
+pointing at older history. The first test below is that attack."""
+
+import random
+
+from cast import (
+    ALICE,
+    ALICE_ADDRESS,
+    ALICE_KEY,
+    BENCH,
+    BOB,
+    BOB_ADDRESS,
+    BOB_KEY,
+    CAROL,
+    CAROL_ADDRESS,
+    CAROL_KEY,
+    HALL,
+    KETTLE,
+    founded,
+)
+from ucomm.log import merge_causal
+
+from swarmverse import events
+from swarmverse.entity import Founding
+from swarmverse.filing import file
+from swarmverse.replay import last_of, replay
+
+A, B, C = ALICE.entity_id(), BOB.entity_id(), CAROL.entity_id()
+BENCH_ID, KETTLE_ID = BENCH.entity_id(), KETTLE.entity_id()
+SPOT = {"east": "1m..2m"}
+RULE_5 = "signed after the owner's removal"
+OUT = "the author has been removed from the place"
+
+
+def reasons(state) -> list[str]:  # type: ignore[no-untyped-def]
+    return [refusal.reason for refusal in state.refusals]
+
+
+def with_bob(role: str = "guest"):  # type: ignore[no-untyped-def]
+    """Alice's hall, with Bob let in and his kettle on a shelf. Carol has
+    made herself known and holds no role."""
+    scene = founded()
+    scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role=role))
+    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT))
+    return scene
+
+
+def remove_bob(scene):  # type: ignore[no-untyped-def]
+    """Alice removes Bob, accepting what she has read of him."""
+    return scene.write(ALICE_KEY, HALL,
+                       events.remove(B, last=last_of(scene.events(HALL), BOB_ADDRESS)))
+
+
+def own(scene, key):  # type: ignore[no-untyped-def]
+    """What `key` itself has written: all that a liar admits to having read."""
+    return scene.author(key).events(HALL)
+
+
+def attack(last: int | None):  # type: ignore[no-untyped-def]
+    """Bob is a steward and is removed. He keeps signing, and each event
+    points only at his own log, as if he had never read the removal. He
+    moves his kettle about and gives Carol a role. With `last` None, Alice
+    names the last event of his that she has read."""
+    scene = with_bob("steward")
+    scene.write(ALICE_KEY, HALL, events.make(BENCH, owner=A))
+    scene.write(ALICE_KEY, HALL, events.move(BENCH_ID, at=SPOT))
+    scene.write(ALICE_KEY, HALL, events.move(BENCH_ID, at={"east": "2m..3m"}))
+    read = last_of(scene.events(HALL), BOB_ADDRESS)
+    removal = scene.write(ALICE_KEY, HALL,
+                          events.remove(B, last=read if last is None else last))
+    honest = scene.replay(HALL)
+    backdated = [scene.write(BOB_KEY, HALL, events.give(C, "guest"), seen=own(scene, BOB_KEY))]
+    backdated += [
+        scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": f"{n}m..{n + 1}m"}),
+                    seen=own(scene, BOB_KEY))
+        for n in range(3, 8)
+    ]
+    order = [env.event_hash() for env in merge_causal(scene.events(HALL))]
+    before = [env for env in backdated
+              if order.index(env.event_hash()) < order.index(removal.event_hash())]
+    assert backdated[0] in before, "the merge must put his first event before the removal"
+    return scene, honest, backdated
+
+
+def test_the_removed_cannot_go_on_by_pointing_at_older_history() -> None:
+    """The merge puts some of Bob's late events before the removal, where his
+    old role would still hold. None of them counts."""
+    scene, honest, backdated = attack(last=None)
+    assert honest.inside == {BENCH_ID: (("east", "2m..3m"),)} and honest.roles == {}
+    state = scene.replay(HALL)
+    assert state.inside == honest.inside and state.roles == {}
+    assert reasons(state) == [RULE_5] * len(backdated)
+    assert file([state]).root == file([honest]).root
+
+
+def test_without_the_number_the_merge_alone_would_let_him_through() -> None:
+    """The same attack against a removal that accepts everything up to a far
+    number: Carol holds the role that Bob gave her after he was removed.
+    This is why a removal names the last event it accepts."""
+    scene, honest, _ = attack(last=1000)
+    state = scene.replay(HALL)
+    assert honest.roles == {} and state.roles == {C: "guest"}
+    assert file([state]).root != file([honest]).root
+
+
+def test_what_the_owner_had_not_read_does_not_count() -> None:
+    """Bob moved his kettle twice more before the removal reached him, and
+    Alice had read neither. Her removal names what she had read."""
+    scene = with_bob()
+    read_by_alice = scene.events(HALL)
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "4m..5m"}))
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "6m..7m"}))
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=last_of(read_by_alice, BOB_ADDRESS)),
+                seen=read_by_alice)
+    state = scene.replay(HALL)
+    assert state.bars == {BOB_ADDRESS: [(4, None)]}
+    assert state.inside == {} and reasons(state) == [RULE_5] * 2
+
+
+def test_what_was_signed_before_the_last_accepted_event_still_counts() -> None:
+    scene = with_bob()
+    removal = remove_bob(scene)
+    state = scene.replay(HALL)
+    counted = set(state.counted)
+    assert all(env.event_hash() in counted for env in own(scene, BOB_KEY))
+    assert removal.event_hash() in counted
+    assert KETTLE_ID in state.known and state.keeping(B) == [KETTLE_ID]
+
+
+def test_the_removed_cannot_ask_to_come_back() -> None:
+    scene = with_bob()
+    remove_bob(scene)
+    scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(BOB_KEY, HALL, events.leave(B))
+    state = scene.replay(HALL)
+    assert state.asks == {} and reasons(state) == [RULE_5] * 2
+    assert state.out == {BOB_ADDRESS}
+
+
+def test_only_the_owners_word_brings_the_removed_back() -> None:
+    """Alice gives Bob a role again. His events count from the first that
+    points at her word. What he signed in between stays dead."""
+    scene = with_bob()
+    remove_bob(scene)
+    dead = scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "8m..9m"}),
+                       seen=own(scene, BOB_KEY))
+    word = scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    still_dead = scene.write(BOB_KEY, HALL, events.move(B), seen=own(scene, BOB_KEY))
+    alive = scene.write(BOB_KEY, HALL, events.move(B, at=SPOT))     # he has read her word
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "3m..4m"}))
+    state = scene.replay(HALL)
+    assert word.event_hash() in alive.refs
+    assert state.bars == {BOB_ADDRESS: [(4, alive.seq)]} and state.out == set()
+    assert [r.event for r in state.refusals] == [dead.event_hash(), still_dead.event_hash()]
+    assert reasons(state) == [RULE_5] * 2
+    assert state.inside == {B: (("east", "1m..2m"),), KETTLE_ID: (("east", "3m..4m"),)}
+    assert state.roles == {B: "guest"}
+
+
+def test_a_steward_cannot_let_a_removed_one_back_in() -> None:
+    scene = with_bob()
+    asked = scene.write(CAROL_KEY, HALL, events.ask(C))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="steward"))
+    remove_bob(scene)
+    scene.write(CAROL_KEY, HALL, events.give(B, "guest"))
+    scene.write(BOB_KEY, HALL, events.move(B))
+    state = scene.replay(HALL)
+    assert state.roles == {C: "steward"} and B not in state.inside
+    assert reasons(state) == ["only the owner lets a removed one back in", RULE_5]
+
+
+def test_a_removal_shuts_out_the_key_under_every_name() -> None:
+    """The world sees keys (section 5.4). Bob's second entity goes with him."""
+    bobby = Founding(maker=BOB_ADDRESS, name="bobby", key=BOB_ADDRESS, can=("move", "speak"))
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(bobby))
+    asked = scene.write(BOB_KEY, HALL, events.ask(bobby.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    remove_bob(scene)
+    scene.write(BOB_KEY, HALL, events.move(bobby.entity_id()))
+    state = scene.replay(HALL)
+    assert state.inside == {} and state.roles == {}
+    assert reasons(state) == [RULE_5]
+
+
+def test_a_key_of_its_own_is_not_shut_out_with_its_owner() -> None:
+    rex = Founding(maker=BOB_ADDRESS, name="rex", key=CAROL_ADDRESS, can=("move",))
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(rex, owner=B))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(rex.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    remove_bob(scene)
+    scene.write(CAROL_KEY, HALL, events.move(rex.entity_id(), at=SPOT))
+    state = scene.replay(HALL)
+    assert state.refusals == [] and state.inside == {rex.entity_id(): (("east", "1m..2m"),)}
+    assert state.bars == {BOB_ADDRESS: [(5, None)]}
+
+
+def test_of_two_removals_the_lower_number_holds() -> None:
+    scene = with_bob()
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=4))
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=9))
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=2))
+    state = scene.replay(HALL)
+    assert state.bars == {BOB_ADDRESS: [(2, None)]}
+    assert KETTLE_ID not in state.known          # his third event made the kettle known
+    assert reasons(state) == [RULE_5] * 2
+
+
+def test_a_removal_can_come_before_the_removed_shows_up() -> None:
+    """Alice shuts Bob out before he has done anything in the hall. His
+    founding record must be among the place's events, and it is: in the
+    event that no longer counts."""
+    scene = founded()
+    first = scene.write(BOB_KEY, HALL, events.make(BOB), seen=[])
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=0), seen=[])
+    scene.write(BOB_KEY, HALL, events.ask(B))
+    state = scene.replay(HALL)
+    assert B not in state.known and state.asks == {}
+    assert reasons(state) == [RULE_5] * 2
+    assert state.refusals[0].event == first.event_hash()
+    assert len(state.counted) == 3               # her two founding events and the removal
+
+
+def test_an_accepted_event_that_falls_after_the_removal_finds_its_author_out() -> None:
+    """Alice names Bob's fifth event as the last she accepts, and her removal
+    points at none of his. The merge puts it before some of them. They are
+    accepted by number, and they find Bob with no standing."""
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    early = scene.events(HALL)
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT))
+    scene.write(BOB_KEY, HALL, events.move(B, at=SPOT))
+    removal = scene.write(ALICE_KEY, HALL, events.remove(B, last=5), seen=early)
+    order = [env.event_hash() for env in merge_causal(scene.events(HALL))]
+    after = [env for env in own(scene, BOB_KEY)
+             if order.index(env.event_hash()) > order.index(removal.event_hash())]
+    assert after, "the test needs an accepted event that the merge puts after the removal"
+    state = scene.replay(HALL)
+    assert state.inside == {} and state.roles == {}
+    assert reasons(state) == [OUT] * len(after)
+
+
+def test_the_owner_can_take_the_removed_back_by_accepting_a_request() -> None:
+    """Bob is Carol's helper here, so Carol can ask for him."""
+    helper = Founding(maker=CAROL_ADDRESS, name="helper", key=BOB_ADDRESS, can=("move",))
+    scene = founded()
+    scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    scene.write(CAROL_KEY, HALL, events.make(helper, owner=C))
+    first = scene.write(CAROL_KEY, HALL, events.ask(helper.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(first.event_hash(), role="guest"))
+    scene.write(BOB_KEY, HALL, events.move(helper.entity_id(), at=SPOT))
+    scene.write(ALICE_KEY, HALL, events.remove(helper.entity_id(), last=1))
+    again = scene.write(CAROL_KEY, HALL, events.ask(helper.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(again.event_hash(), role="guest"))
+    back = scene.write(BOB_KEY, HALL, events.move(helper.entity_id(), at={"east": "4m..5m"}))
+    state = scene.replay(HALL)
+    assert state.refusals == [] and state.out == set()
+    assert state.bars == {BOB_ADDRESS: [(1, back.seq)]}
+    assert state.inside == {helper.entity_id(): (("east", "4m..5m"),)}
+
+
+def test_the_bars_do_not_depend_on_the_order_of_arrival() -> None:
+    scene = with_bob()
+    remove_bob(scene)
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "8m..9m"}),
+                seen=own(scene, BOB_KEY))
+    scene.write(ALICE_KEY, HALL, events.give(B, "visitor"))
+    scene.write(BOB_KEY, HALL, events.ask(B, at=SPOT))
+    collected = scene.events(HALL)
+    straight = replay(HALL, collected)
+    for seed in range(20):
+        shuffled = list(collected)
+        random.Random(seed).shuffle(shuffled)
+        assert replay(HALL, shuffled) == straight
+    assert straight.bars == {BOB_ADDRESS: [(4, 6)]}
+    assert len(straight.asks) == 1 and straight.roles == {B: "visitor"}
+
+
+def test_only_the_owner_of_the_place_shuts_anyone_out() -> None:
+    """A removal signed by anybody else bars nothing."""
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.remove(A, last=0))
+    scene.write(CAROL_KEY, HALL, events.remove(B, last=0))
+    state = scene.replay(HALL)
+    assert state.bars == {} and state.out == set()
+    assert state.founded and B in state.inside
+    assert ALICE_ADDRESS not in state.bars

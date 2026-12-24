@@ -9,7 +9,7 @@ from .entity import VERBS, Founding, FoundingError, is_address, is_id
 from .events import EventError
 from .filing import Clash, Filed, file
 from .place import ROLES, RULES, PlaceError, PlaceFounding, Position, PositionError
-from .replay import Entity, Refusal, State, replay
+from .replay import Entity, Refusal, State, last_of, replay
 
 __version__ = "0.0.1"
 
@@ -35,5 +35,6 @@ __all__ = [
     "file",
     "is_address",
     "is_id",
+    "last_of",
     "replay",
 ]
