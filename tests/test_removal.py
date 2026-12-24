@@ -367,3 +367,71 @@ def test_a_move_does_not_bring_back_one_whom_the_owner_removed() -> None:
     state = scene.replay(HALL)
     assert reasons(state) == ["only the owner lets a removed one back in"]
     assert REX.entity_id() not in state.inside and state.out == {CAROL_ADDRESS}
+
+
+# --- a record that names somebody else's key --------------------------------------
+
+def _hall_with_two_guests():  # type: ignore[no-untyped-def]
+    from cast import MALLORY, MALLORY_KEY
+
+    scene = with_bob()
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    asked = scene.write(MALLORY_KEY, HALL, events.ask(MALLORY.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    return scene
+
+
+def test_a_statue_that_names_the_owners_key_can_be_removed() -> None:
+    """Mallory, a guest, brings in a statue whose record names Alice's key.
+    Alice never signed for it, so it is not her, and she removes it."""
+    from cast import MALLORY, MALLORY_ADDRESS, MALLORY_KEY
+
+    scene = _hall_with_two_guests()
+    statue = Founding(maker=MALLORY_ADDRESS, name="statue", key=ALICE_ADDRESS, can=("speak",))
+    scene.write(MALLORY_KEY, HALL, events.make(statue, owner=MALLORY.entity_id()))
+    scene.write(MALLORY_KEY, HALL, events.move(statue.entity_id(), at={"east": "2m..3m"}))
+    assert statue.entity_id() in scene.replay(HALL).inside
+    scene.write(ALICE_KEY, HALL, events.remove(statue.entity_id(),
+                                               last=last_of(scene, ALICE_ADDRESS)))
+    state = scene.replay(HALL)
+    assert reasons(state) == [] and statue.entity_id() not in state.inside
+    assert state.out == set() and state.bars == {}
+
+
+def test_removing_a_gnome_that_names_bobs_key_does_not_shut_bob_out() -> None:
+    """Mallory's gnome names Bob's key. Bob signed nothing that ties him to
+    it. Alice removes the gnome: the gnome goes, and Bob, his role and his
+    kettle stay, and his next event counts."""
+    from cast import MALLORY, MALLORY_ADDRESS, MALLORY_KEY
+
+    scene = _hall_with_two_guests()
+    gnome = Founding(maker=MALLORY_ADDRESS, name="gnome", key=BOB_ADDRESS, can=("speak",))
+    scene.write(MALLORY_KEY, HALL, events.make(gnome, owner=MALLORY.entity_id()))
+    scene.write(MALLORY_KEY, HALL, events.move(gnome.entity_id(), at={"east": "2m..3m"}))
+    scene.write(ALICE_KEY, HALL, events.remove(gnome.entity_id(),
+                                               last=last_of(scene, BOB_ADDRESS)))
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "4m..5m"}))
+    state = scene.replay(HALL)
+    assert reasons(state) == [] and gnome.entity_id() not in state.inside
+    assert state.roles[B] == "guest" and state.inside[KETTLE_ID] == (("east", "4m..5m"),)
+    assert state.out == set() and state.bars == {}
+
+
+def test_a_removal_falls_on_a_helpers_key_once_the_key_signs_for_the_helper() -> None:
+    """Bob asks for his helper Rex, and Rex's own key signs nothing. Alice
+    removes Rex: he goes as a thing goes. When Rex's key then signs for
+    him, it shows that the key is his, and the removal falls on it: what it
+    signs after the removal does not count."""
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(REX, owner=B))
+    asked = scene.write(BOB_KEY, HALL, events.ask(REX.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="visitor"))
+    scene.write(ALICE_KEY, HALL, events.remove(REX.entity_id(), last=0))
+    state = scene.replay(HALL)
+    assert REX.entity_id() not in state.inside and REX.entity_id() not in state.roles
+    assert state.out == set() and state.bars == {} and reasons(state) == []
+    scene.write(CAROL_KEY, HALL, events.ask(REX.entity_id()))
+    state = scene.replay(HALL)
+    assert reasons(state) == ["signed after the owner's removal"]
+    assert state.bars == {CAROL_ADDRESS: [(0, None)]} and state.asks == {}
+    assert state.out == {CAROL_ADDRESS}

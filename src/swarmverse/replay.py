@@ -103,6 +103,10 @@ class State:
     known for sure. A log that cannot be read counts as unknown, never as
     empty (decision D17): see `doubted`, `settled` and `in_doubt`.
 
+    `proven` holds the ids of the entities whose key has itself signed for
+    them here. A founding record names a key, and its maker may have named
+    somebody else's: a removal falls on a key only for a proven entity.
+
     `whole` holds the hashes of the events whose whole past is among the
     events read. `heads` lists the newest events that a writer who has read
     all this points at: each counts, is whole, and is pointed at by no
@@ -123,6 +127,7 @@ class State:
     gaps: dict[str, int] = field(default_factory=dict)
     unmet: set[str] = field(default_factory=set)
     missing: dict[str, set[str]] = field(default_factory=dict)
+    proven: set[str] = field(default_factory=set)
     whole: set[str] = field(default_factory=set)
     heads: list[tuple[str, str]] = field(default_factory=list)
     refusals: list[Refusal] = field(default_factory=list)
@@ -288,7 +293,19 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         if made is not None and made["op"] == ev.MAKE:
             record = ev.founding_of(made)
             state.records[record.entity_id()] = record
-    state.bars = _bars(place, ordered, ops, unbroken, state.records)
+    # A record names a key; only the key's own signature shows that its
+    # holder agreed. It agrees by signing for the entity as its own: its
+    # making, a request, a move, a leaving or a door.
+    for env in ordered:
+        said = ops[env.event_hash()]
+        if said is None or said["op"] not in _OWN_WORD or env.event_hash() not in unbroken:
+            continue
+        named = (ev.founding_of(said).entity_id() if said["op"] == ev.MAKE
+                 else said["entity"])
+        named_record = state.records.get(named)
+        if named_record is not None and named_record.key == env.author:
+            state.proven.add(named)
+    state.bars = _bars(place, ordered, ops, unbroken, state.records, state.proven)
     # An event whose whole past is at hand has one place in the order,
     # whoever merges. The merge puts an event after all it points at, so
     # one pass in its order finds them.
@@ -434,8 +451,11 @@ def last_of(events: Iterable[Envelope], key: str) -> int:
     return max((env.seq for env in mine if env.event_hash() in unbroken), default=0)
 
 
+_OWN_WORD = (ev.MAKE, ev.ASK, ev.MOVE, ev.LEAVE, ev.LINK)
+
+
 def _bars(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | None],
-          unbroken: set[str], records: dict[str, Founding],
+          unbroken: set[str], records: dict[str, Founding], proven: set[str],
           ) -> dict[str, list[tuple[int, int | None]]]:
     """Rule 5: which events the owner's removals shut out.
 
@@ -490,7 +510,8 @@ def _bars(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | Non
             continue
         if op["op"] == ev.REMOVE and op["last"] is not None:
             removed = records.get(op["entity"])
-            if removed is not None and removed.key is not None and removed.key != owner.key:
+            if (removed is not None and removed.key is not None
+                    and removed.key != owner.key and op["entity"] in proven):
                 last: int = op["last"]
                 shut[removed.key] = min(last, shut.get(removed.key, last))
             continue
@@ -787,14 +808,19 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
     record = state.records.get(entity)
     if record is None:
         return "this entity is not known here"
-    if not record.acts:
-        if last is not None:
+    if not record.acts or entity not in state.proven:
+        # A thing. Or one whose record names a key that has never signed
+        # for it: its maker may have borrowed the key of somebody else, who
+        # must not be shut out for it. It goes as a thing goes. If the key
+        # signs for it later, the removal falls on the key after all.
+        if last is not None and not record.acts:
             return "a thing signs nothing, so its removal names no event"
         if entity not in state.inside:
             return "this entity is not in the place"
         if state.landbound(entity):
             return "a thing with no owner of its own has no home to go to"
         _out(state, entity)
+        state.roles.pop(entity, None)
         _forget_asks(state, entity)
         return None
     key = record.key
