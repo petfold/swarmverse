@@ -697,6 +697,37 @@ Bob is a guest in both and carries his kettle through. Carol is a guest in
 the hall only. The door tells her where the kitchen is, and she is not let
 in.
 
+### 7.9 The command line
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/world.py` and
+`src/swarmverse/cli.py`). D18 lets people in through a command line.
+
+The command `swarmverse` keeps a world in one home directory: the log of
+each author as a record store on disk, the founding records of the
+entities and places that the home knows by name, and the keys of those who
+act from this machine. One command is one signed event, or a view:
+
+- **It writes only what counts.** The command signs a draft, replays the
+  place with it, and appends the event only if it counts. Otherwise it
+  says why and writes nothing. A refused event would do no harm in the
+  log, and it would leave clutter there for good.
+- **It makes known what it needs.** A place learns of an entity from a
+  `make` event in its own channel (§7.6). The command writes that event
+  for an entity and for its owners before it, when the maker's key is in
+  the home.
+- **Going through a door tries the entry first.** A door gives no consent
+  (§7.8), so the command checks that the entry would count before anybody
+  leaves. Nobody is left outside both rooms.
+- **A removal names the newest event that the home holds** of the one
+  removed (§7.7).
+- **The keys are plain files.** That is enough for trying the world out,
+  and it is said in the help text. Keys held safely, for instance by the
+  Freedom browser, come with M4.
+
+The text view shows names, positions as people write them (`3m..3.5m`,
+where the store keeps `3m..7/2m`), who is inside and with what role,
+where the doors lead, who waits to be let in and who has been removed.
+
 ## 8. The real world
 
 **Decided:** the three words below (D11, D22). **Proposed:** the rest of

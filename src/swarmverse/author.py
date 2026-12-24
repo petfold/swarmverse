@@ -41,6 +41,12 @@ class Author:
         log is a chain, and at the newest of the events in `seen`: those that
         no other event in `seen` points at. Pass what the author has read of
         the place; an event counts as later than everything it points at."""
+        return self.keep(self.draft(place, op, seen))
+
+    def draft(self, place: PlaceFounding, op: Op, seen: Iterable[Envelope] = ()) -> Envelope:
+        """Sign `op` as `write` does and return the event without storing it.
+        A caller can replay the place with the draft to see whether it would
+        count, and then `keep` it or drop it."""
         mine = self.events(place)
         refs = {env.event_hash() for env in mine[-1:]}
         others = [env for env in seen if env.channel == place.channel_id()]
@@ -52,9 +58,13 @@ class Author:
             kind=EventKind.CONTROL, refs=tuple(sorted(refs)), inline=encode(op),
         )
         signed: Envelope = sign_envelope(env, self._signer)
-        RecordStoreAuthorLog(self.store, place.channel_id(), self.address).append(signed)
-        self.store.commit()
         return signed
+
+    def keep(self, env: Envelope) -> Envelope:
+        """Append a drafted event to this author's log and store it."""
+        RecordStoreAuthorLog(self.store, env.channel, self.address).append(env)
+        self.store.commit()
+        return env
 
 
 def collect(place: PlaceFounding, authors: Iterable[Author]) -> list[Envelope]:

@@ -125,7 +125,8 @@ state (§9).
       root: a property test over generated histories (§7.5).
 - [x] Two rooms measured in metres, with a door between them (D19, §7.8).
       A door is a thing with one more event, `link`.
-- [ ] A command line for people (D18).
+- [x] A command line for people (D18, §7.9): `swarmverse`, which keeps a
+      world in one directory and shows it as text.
 - [ ] A place's store served to AI agents through OntoDAG's MCP tools
       (D18).
 

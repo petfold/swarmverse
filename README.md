@@ -59,6 +59,51 @@ This installs ucomm, recordstore and OntoDAG together. ucomm comes from
 GitHub by commit, because the ucomm on PyPI (0.0.1) still signs with
 another library. Python 3.11 or later is needed.
 
+## Trying it out
+
+The package installs a command, `swarmverse`. It keeps a world in one
+directory on this machine and shows it as text:
+
+```sh
+export SWARMVERSE_HOME=/tmp/world
+
+swarmverse person alice
+swarmverse person bob
+swarmverse place hall --as alice
+swarmverse thing bench --as alice
+swarmverse put bench hall --at east=1m..2m,north=0m..1m --as alice
+
+swarmverse thing kettle --as bob
+swarmverse put kettle hall --as bob      # not done: Bob has no role here
+swarmverse ask hall --as bob
+swarmverse accept hall bob --role guest --as alice
+swarmverse put kettle hall --at east=3m..3.5m --as bob
+
+swarmverse look hall
+```
+
+```text
+hall: a place of alice's, measured along east, north, up
+root 46184a1ebe7a4216fdef59bd2ebcb433adae78427ceb8edf4c17fe8f567b25a5
+
+inside
+  bench   alice's  east 1m..2m, north 0m..1m
+  bob     guest
+  kettle  bob's    east 3m..3.5m
+```
+
+The root names the state of the hall. It will differ on another machine,
+because Alice and Bob get new keys there.
+
+Alice can send Bob out with `swarmverse remove hall bob --as alice`. His
+kettle goes home with him, and nothing he signs afterwards counts in the
+hall. `swarmverse log hall` lists every event and says whether it counts,
+and `swarmverse --help` lists the other commands: doors between places,
+roles, questions to the store.
+
+The keys of Alice and Bob are plain files under that directory. This is
+for trying the world out, not for guarding anything of value.
+
 ## Running the checks
 
 With the package installed:

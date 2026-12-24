@@ -10,6 +10,7 @@ from .events import EventError
 from .filing import Clash, Filed, file
 from .place import ROLES, RULES, PlaceError, PlaceFounding, Position, PositionError
 from .replay import Entity, Refusal, State, last_of, replay
+from .world import Refused, World, WorldError
 
 __version__ = "0.0.1"
 
@@ -29,7 +30,10 @@ __all__ = [
     "Position",
     "PositionError",
     "Refusal",
+    "Refused",
     "State",
+    "World",
+    "WorldError",
     "collect",
     "events",
     "file",
