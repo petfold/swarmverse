@@ -185,7 +185,7 @@ def test_a_place_nobody_wrote_in_and_a_place_without_a_frame(run) -> None:  # ty
     assert ok(run, "look yard").splitlines()[0] == "yard: a place of alice's, with no frame"
     assert "inside: nothing" in ok(run, "look yard")
     assert ok(run, "log yard").splitlines() == ["yes  alice 1: make alice",
-                                                "yes  alice 2: make yard, alice's"]
+                                                "yes  alice 2: make yard, alice's, a place"]
 
 
 @pytest.mark.parametrize("stored, shown", [

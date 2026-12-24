@@ -373,7 +373,7 @@ def _said(world: World, op: ev.Op) -> str:
     if kind == ev.MAKE:
         founding: Founding = ev.founding_of(op)
         owner = f", {world.name_of(op['owner'])}'s" if op["owner"] else ""
-        return f"make {founding.name}{owner}"
+        return f"make {founding.name}{owner}" + (", a place" if op["place"] else "")
     if kind == ev.ACCEPT:
         return f"accept {op['ask'][:8]}" + (f" as {op['role']}" if op["role"] else "")
     name = world.name_of(op["entity"])
