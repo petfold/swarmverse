@@ -585,6 +585,9 @@ def _move(state: State, env: Envelope, op: Op) -> str | None:
         return "the author does not act for this entity"
     if not state.may(env.author, MOVE):
         return "the author's role does not let it bring or move things here"
+    still_out = _still_out(state, env.author, state.known[entity].founding)
+    if still_out is not None:
+        return still_out
     try:
         at = _position(state, op["at"])
     except PositionError as exc:
@@ -697,17 +700,29 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
         return "the removal of one who acts names the last of its events that counts"
     if key == state.owner_key:
         return "the owner of the place is not removed from it"
-    # The one who acts goes, and with it everything that only its key could
-    # take out again: otherwise those things would be trapped (rule 4).
-    gone = {known for known in state.known if state.first_key(known) == key}
+    # The one who acts goes, and with it everything whose nearest key is
+    # this one. So does whatever is inside and has no key left to take it
+    # out: every key that signs for it is removed. Otherwise it would be
+    # trapped (rule 4).
+    state.out.add(key)
+    gone = {known for known in state.known
+            if state.first_key(known) == key or _stranded(state, known)}
     for known in gone:
         _out(state, known)
         state.roles.pop(known, None)
     for request in [request for request, ask in state.asks.items()
                     if ask.author == key or ask.entity in gone]:
         del state.asks[request]
-    state.out.add(key)
     return None
+
+
+def _stranded(state: State, entity: str) -> bool:
+    """Is `entity` inside with nobody left who could take it out: does
+    every key that signs for it belong to one whom the owner has removed?"""
+    if entity not in state.inside:
+        return False
+    keys = state.keys_for(entity)
+    return bool(keys) and keys <= state.out
 
 
 def _destroy(state: State, env: Envelope, op: Op) -> str | None:

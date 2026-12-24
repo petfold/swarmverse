@@ -698,11 +698,18 @@ replay applies them.
   wants it kept out lowers the role or removes the guest.
 - **Removing one who acts** takes out every entity that acts with the same
   key, withdraws their roles and drops what they had asked for. It also
-  sends home the things that only that key could take out again: the
-  removed one's own things, and those it holds through a company. Otherwise
-  they would be trapped, and rule 4 says that the owner cannot trap
-  things. What acts with a key of its own, such as the removed one's dog,
-  stays and can leave by itself.
+  sends home the things whose nearest key is that one: the removed one's
+  own things, and those it holds through a company. Otherwise they would
+  be trapped, and rule 4 says that the owner cannot trap things. What acts
+  with a key of its own, such as the removed one's dog, stays and can
+  leave by itself.
+- **Nothing stays that nobody can take out.** If every key that signs for
+  an entity inside is now removed, the entity goes too. The dog's collar
+  stays while the dog or its owner is in good standing, and goes with the
+  second of them.
+- **A move does not undo a removal.** A guest cannot bring back her
+  helper whom the owner removed. Only the owner lets a removed one back
+  in.
 - **The owner of a place is not removed from it,** and a thing with no
   owner of its own is not removed either, because it has no home. The
   owner of the land keeps it or destroys it.

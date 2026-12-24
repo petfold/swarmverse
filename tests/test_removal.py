@@ -327,3 +327,43 @@ def test_removal_drops_every_request_that_the_removed_one_signed() -> None:
     state = scene.replay(HALL)
     assert reasons(state) == ["no such request is waiting"]
     assert REX.entity_id() not in state.inside
+
+
+def test_nothing_stays_behind_when_every_key_that_signs_for_it_is_removed() -> None:
+    """Rex, Bob's helper, has a key of his own and a collar. Alice removes
+    Rex, and the collar goes home with him. Bob signs for the collar too,
+    since he owns Rex, and brings it back. Then Alice removes Bob. Nobody
+    is left who could take the collar out, so it goes as well (rule 4)."""
+    rex = Founding(maker=BOB_ADDRESS, name="rex", key=CAROL_ADDRESS, can=("move", "own"))
+    collar = Founding(maker=BOB_ADDRESS, name="collar")
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(rex, owner=B))
+    scene.write(BOB_KEY, HALL, events.make(collar, owner=rex.entity_id()))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(rex.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    scene.write(CAROL_KEY, HALL, events.move(collar.entity_id(), at=SPOT))
+    scene.write(ALICE_KEY, HALL, events.remove(rex.entity_id(),
+                                               last=last_of(scene, CAROL_ADDRESS)))
+    state = scene.replay(HALL)
+    assert collar.entity_id() not in state.inside and KETTLE_ID in state.inside
+    scene.write(BOB_KEY, HALL, events.move(collar.entity_id(), at={"east": "3m..4m"}))
+    assert collar.entity_id() in scene.replay(HALL).inside
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=last_of(scene, BOB_ADDRESS)))
+    state = scene.replay(HALL)
+    assert reasons(state) == []
+    assert state.inside == {} and state.out == {BOB_ADDRESS, CAROL_ADDRESS}
+
+
+def test_a_move_does_not_bring_back_one_whom_the_owner_removed() -> None:
+    """Alice removes Rex. Bob, his owner and still a guest, cannot bring
+    him back with a move: only the owner lets a removed one back in."""
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(REX, owner=B))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(REX.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="visitor"))
+    scene.write(ALICE_KEY, HALL, events.remove(REX.entity_id(),
+                                               last=last_of(scene, CAROL_ADDRESS)))
+    scene.write(BOB_KEY, HALL, events.move(REX.entity_id(), at=SPOT))
+    state = scene.replay(HALL)
+    assert reasons(state) == ["only the owner lets a removed one back in"]
+    assert REX.entity_id() not in state.inside and state.out == {CAROL_ADDRESS}
