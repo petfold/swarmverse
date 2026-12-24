@@ -1,0 +1,62 @@
+# swarmverse
+
+A shared virtual world on [Swarm](https://www.ethswarm.org/), the
+decentralised storage network: neutral, censorship resistant and run by no
+single party. The work is about the state of the world itself, that is,
+what exists, where it is and whose it is. 3D scenes and other displays are
+views of that state, and they come later.
+
+**Status: design.** Nothing is built yet. The project was called metaswarm
+until 24 December 2026.
+
+## The idea in brief
+
+- The world is made of **entities**: things, places, people, AI agents,
+  animals, companies.
+- Every entity is **in one place at a time**. Places nest, and the Earth is
+  one frame among several.
+- An entity may have **an owner**: whoever holds the key that signs its
+  changes. Land has an owner too.
+- **A place is a signed history.** Its owner decides who and what comes in.
+  Any reader replays the history and reaches the same state, down to one
+  32-byte hash.
+- **The real world enters as claims**: signed, dated statements that each
+  reader may believe or not.
+- **Swarm keeps the histories**, and whoever cares pays the rent.
+
+## What is here
+
+- [docs/DESIGN.md](docs/DESIGN.md): the design so far. It marks what is
+  decided, what is proposed and what is open.
+- [ROADMAP.md](ROADMAP.md): the steps, with tick boxes.
+- [checks/](checks): four small scripts that run the claims the design
+  makes about the libraries under it.
+
+## What it stands on
+
+- [OntoDAG](https://github.com/petfold/ontodag) holds the state of a place,
+  with space and time, and gives equal knowledge an equal root hash.
+- [ucomm](https://github.com/petfold/ucomm) makes a place a channel of
+  signed logs, one per author.
+- [recordstore](https://github.com/petfold/recordstore) is the store under
+  both, in memory or on Swarm.
+- [swarmfs](https://github.com/petfold/swarmfs) reaches a Bee node and
+  signs.
+
+## Running the checks
+
+```sh
+pip install ucomm ontodag
+python checks/space_compat.py      # OntoDAG's space, as a world needs it
+python checks/ownership.py         # ownership written like containment
+python checks/capacities.py        # who acts, who may own, who is owned
+python checks/stack_in_memory.py   # the whole stack, in memory
+```
+
+The last one signs seven events into two logs, lets two readers collect
+them in different orders, and prints the root that both reach. Nothing
+touches a network.
+
+## Licence
+
+BSD 3-Clause. See [LICENSE](LICENSE).

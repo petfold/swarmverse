@@ -1,0 +1,160 @@
+# swarmverse roadmap
+
+A ticked box is done, or decided by Peter. The steps under M1 to M4 are
+Claude's proposal for carrying out what is decided. Section numbers (§),
+decisions (D) and questions (Q) point into
+[docs/DESIGN.md](docs/DESIGN.md).
+
+Last updated 24 December 2026.
+
+## Status at a glance
+
+- [ ] **M0: design.** Twenty-eight points decided, one question open.
+- [ ] **M1: one world in memory.** A first end-to-end check runs. Rule 3
+      waits for what "home" means (Q14).
+- [ ] **M2: on Swarm.** Not started. Waits for a postage batch that Peter
+      names.
+- [ ] **M3: the Earth layer.** Not started.
+- [ ] **M4: in the browser.** Not started.
+- [ ] **Later.** Nothing is decided, so there is nothing to tick
+      (DESIGN.md §15).
+
+## M0: design
+
+### To decide
+
+The question has a recommendation in DESIGN.md §11, so "yes" is enough if
+Peter agrees.
+
+- [ ] **Q14** Home is the owner's keeping: in no place, with its owner,
+      needing nobody's consent. *Holds up rule 3 in M1.*
+
+### Decided
+
+- [x] **D1** The world is its state; 3D and displays are views (§1).
+- [x] **D2** The platform is Swarm: neutral, censorship resistant,
+      decentralised (§1).
+- [x] **D3** Persistence is the core: a thing stays where it was put (§1).
+- [x] **D4** Canonical state is a selling point (§3).
+- [x] **D5** Chain use stays low (§3).
+- [x] **D6** Markets wait (§2).
+- [x] **D7** Space is OntoDAG's space (§4).
+- [x] **D8** A place is a ucomm channel, replayed into an OntoDAG store
+      (§7).
+- [x] **D9** The owner of a place decides who and what comes in, and can
+      remove both (§7).
+- [x] **D10** Removing is not deleting (§7).
+- [x] **D11** "Twin" means a strong link that is kept up to date (§8).
+- [x] **D12** "Entity" is the general word; it covers agents and imaginary
+      things, and some entities have no owner (§5).
+- [x] **D13** Acting and owning are separate (§5).
+- [x] **D14** A company acts through its people (§5).
+- [x] **D15** A thing that does not act may have no owner of its own
+      (§6.4).
+- [x] **D16** One owner for life and one place at a time; no giving yet
+      (was Q3).
+- [x] **D17** Each author pays for their own log; anyone may upload it
+      again; a log that cannot be read is unknown (was Q4).
+- [x] **D18** People and AI agents both, text first (was Q5).
+- [x] **D19** The first world: two invented rooms and one Earth layer from
+      worldwatch (was Q6).
+- [x] **D20** BPS only saves time, and the feeds are the record (was Q7).
+- [x] **D21** Rules 2 to 5 for an owned place: roles, removal home, free
+      leaving, and the removal that wins (was Q8).
+- [x] **D22** The words observation, description and twin (was Q9).
+- [x] **D23** The entity model: three separate facts, one relation "acts
+      for", and a list of what an entity can do (was Q10).
+- [x] **D24** A place is a frame of reference: containment required,
+      position and links optional (was Q11).
+- [x] **D25** Land has an owner (§6.5). This replaces the recommendation
+      for Q2, which Peter did not accept.
+- [x] **D26** The first version runs in memory (§9).
+- [x] **D27** Whoever founds a world over the Earth owns its land and hands
+      out plots; several such worlds can exist (was Q12, §6.5).
+- [x] **D28** The project is called swarmverse (was Q13).
+
+### Done along the way
+
+- [x] Read the sibling projects and the present state of Swarm, including
+      the BPS source in Bee.
+- [x] Checked OntoDAG 0.35.1 by running it: space, ownership, and the
+      three facts about an entity (`checks/`).
+- [x] Wrote up the design (`docs/DESIGN.md`).
+- [x] Ran the planned stack end to end in memory: signed events in ucomm
+      logs on recordstore, merged, replayed and filed in OntoDAG, with two
+      readers reaching one root (`checks/stack_in_memory.py`).
+- [x] Renamed the project from metaswarm, added the BSD 3-Clause licence
+      and made the repository public.
+
+## M1: one world in memory
+
+No network. recordstore's in-memory store lies under the logs and under the
+state (§9).
+
+- [ ] A Python package with tests, laid out like ucomm and OntoDAG. It
+      depends on ucomm, recordstore and OntoDAG, which no package pulls in
+      together today (§11, smaller points).
+- [ ] The four scripts in `checks/` turned into tests.
+- [ ] The founding record of an entity, and its id, which holds neither the
+      owner nor the place (§5.5).
+- [ ] A place as a ucomm channel. Its founding record names the owner, the
+      frame, the roles and OntoDAG's registry version (§7, §4.3). ucomm
+      needs a "place" profile for this.
+- [ ] The events: make, ask to enter and accept, move, leave, remove, give
+      and withdraw a role, destroy.
+- [ ] Replay: the channel's order, then the present facts, then an OntoDAG
+      store with `in`, `of` and positions, then a root (§9).
+- [ ] The world's own rules, checked at replay: one place at a time, at
+      most one owner, and only what may own owns (§4.3, §5.6, §6.3).
+- [ ] A thing with no owner of its own belongs to the owner of the place
+      (§6.4).
+- [ ] Home as the owner's keeping, and removal that sends things home
+      (§7.1, Q14).
+- [ ] The removal that wins: nothing signed after it counts (§7, rule 5).
+- [ ] A test that the same events, arriving in any order, give the same
+      root.
+- [ ] Two rooms measured in metres, with a door between them (D19).
+- [ ] A command line for people (D18).
+- [ ] A place's store served to AI agents through OntoDAG's MCP tools
+      (D18).
+
+## M2: on Swarm
+
+The Bee node used for this work is on mainnet, with real funds. Buying or
+topping up a postage batch happens only on Peter's word, and every upload
+waits for a batch that Peter names.
+
+- [ ] recordstore's Bee store and feed pointer in place of the in-memory
+      store, with the code above them unchanged (§9).
+- [ ] Each author's log on a Swarm feed, through ucomm's Bee backend.
+- [ ] A log that cannot be read counts as unknown, never as empty (D17).
+- [ ] A second party uploads a log again under a batch of its own, and the
+      log returns at the same addresses (D17).
+- [ ] Two machines reach the same root for the same place.
+- [ ] A place shows when its rent has lapsed (§12).
+- [ ] Hints over BPS, through ucomm's path for hints (D20). This needs a
+      broker: a full node on Bee 2.8.4 or later.
+
+## M3: the Earth layer
+
+The steps follow D27.
+
+- [ ] The first Earth: a world over the Earth's frame, founded and owned by
+      Peter (D27).
+- [ ] A plot handed out in it: a place of its holder's own, pinned to a
+      rectangle, which no other plot overlaps (D27).
+- [ ] The rule that turns one of worldwatch's H3 cells into a rectangle
+      (§4.5).
+- [ ] worldwatch writes observations as signed, dated claims filed under
+      rectangles, with the consent of the Earth's owner (§8, D19).
+- [ ] A reader chooses which worlds to look at, and worlds of unknown
+      owners stay off until the reader turns them on (§12).
+- [ ] A first description of a real thing, vouched for by the thing's
+      keeper (§8).
+- [ ] A first twin, with its source and rhythm named, and "overdue" shown
+      when it falls behind (§8).
+
+## M4: in the browser
+
+- [ ] A page of the world in the Freedom browser.
+- [ ] porthole as the 3D view of a place that has a local frame.

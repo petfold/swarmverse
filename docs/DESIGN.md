@@ -1,0 +1,930 @@
+# swarmverse: design so far
+
+Status: draft of 24 December 2026. Claude wrote it from that day's design
+conversation with Peter. Nothing is built yet. Until that day the project
+was called "metaswarm" (D28).
+
+Each section says how firm it is:
+
+- **Decided**: Peter said so. §13 gives Peter's words.
+- **Proposed**: Claude's suggestion. Peter has not confirmed it.
+- **Open**: needs Peter's answer. §11 puts the questions, each with a
+  recommendation.
+
+When Peter decides a point, its mark changes here, §13 gains a row, and its
+box in [ROADMAP.md](../ROADMAP.md) is ticked. A decision that reverses an
+older one gets a new row, and the old row stays.
+
+## In brief
+
+- The world is made of **entities**: things, places, people, AI agents,
+  animals, companies. Each has an identity that never changes.
+- Every entity is **in one place at a time** and may have a position there.
+  Places nest, and the Earth is one frame among several.
+- An entity may have **an owner**. Inside the world the owner is whoever
+  holds the key that signs the entity's changes, so ownership is never in
+  doubt.
+- **Land has an owner.** Every place has one, and a thing that lies on
+  someone's land with no owner of its own is theirs. Whoever founds a world
+  owns its land and hands out plots.
+- **A place is a signed history.** Its owner decides who and what comes in,
+  and can send them home, but cannot delete what belongs to another. Any
+  reader replays the history and reaches the same state, down to one
+  32-byte hash.
+- **The real world enters as claims**: signed, dated statements that each
+  reader may believe or not. A record of a real thing is not that thing.
+- **Swarm keeps the histories.** Whoever cares pays the rent. Beyond
+  postage, no chain is needed until things are sold.
+
+## 1. What it is
+
+**Decided.**
+
+swarmverse is a world that many people and programs share. It lives on
+Swarm, so that no single party runs it or can censor it.
+
+The world is its **state**: which entities exist, where each one is, whose
+it is, and what has been said about it. A line of text, a map, a 3D scene
+and an AI agent's tool call are all views of that state. This design is
+about the state. Views come later, and porthole may become the 3D one.
+
+Things stay put, and that makes it a world and not a message board. Peter:
+"You put an object somewhere and it stays there. Otherwise it's not seen as
+a reality."
+
+## 2. What it is for
+
+The ranking is Claude's. The last column is Peter's reaction.
+
+| # | Use | Example | Peter |
+|---|---|---|---|
+| 1 | A neutral layer over the real world | Notices, hazards, sightings, opening hours and records pinned to real places | "interesting idea"; "real Earth space has advantages" |
+| 2 | Markets and obligations | Offers, bonds and titles attached to places and things | Later: "let's keep it at the back of our minds for now" |
+| 3 | A commons for AI agents | A neutral place where agents publish offers, leave facts and find each other | "interesting"; people and agents both (D18) |
+| 4 | Assembly | A group's room that keeps its notice board and its shared things | Named by Peter at the start, with ucomm as the example |
+| 5 | Durable commons | Archives, worlds built together, slow games that outlive their sponsor | Persistence is "kind of the main idea" |
+
+Uses 1, 3 and 5 can share one body of state, and none needs a crowd online
+at the same moment. Poor fits are fast action games, very large live events
+and worlds heavy with photoreal assets: Swarm reads are slow, nothing puts
+events in order for free, and storage is paid for.
+
+## 3. Principles
+
+| # | Principle | How firm |
+|---|---|---|
+| 1 | **State first.** The world is its state, and every display is a view of it. | Decided |
+| 2 | **Things persist.** An entity stays where it was put until someone with the right to move it does so. | Decided |
+| 3 | **Canonical.** The same state always gives the same bytes, and so the same 32-byte hash, whoever works it out. | Decided, as the selling point |
+| 4 | **Little chain.** Moving, speaking, building and describing need no transaction. | "Kept low" is decided; the list of what needs none is proposed |
+| 5 | **Nobody in the way.** No world-wide registry, administrator or server. Every service the world leans on can be replaced, and several can run side by side. | The aim is decided; the rule is proposed |
+| 6 | **Swarm stores; it does not put things in order.** For most state the order of arrival does not matter. The few facts that need one winner (where a thing is, whose it is) are settled by the signers concerned, each in their own log. | Proposed |
+| 7 | **Staying costs rent.** Somebody pays for every stored thing. | A fact of Swarm; each author pays for their own log (D17) |
+| 8 | **Live delivery only saves time.** The world works without it. | Decided (D20) |
+
+What principle 3 buys: two readers who saw the same events hold the same 32
+bytes, and can compare those instead of comparing worlds. An index that
+lies can be caught. Equal things are stored once.
+
+## 4. Space
+
+**Decided:** the world uses OntoDAG's space (D7), and a place is a frame of
+reference as §4.2 puts it (D24). **Proposed:** the rest of this section.
+
+### 4.1 What OntoDAG gives
+
+Checked by running OntoDAG 0.35.1 (`checks/space_compat.py`):
+
+- **Inside.** `in(...)` says that one thing is inside another, for places
+  and for parts. It carries through: a kiosk in a square in Budapest is
+  found by asking for what is in Hungary.
+- **Rectangles on the Earth.** `geo(48.85..48.87,2.28..2.30)` is a rectangle
+  of latitude and longitude with exact decimal bounds. A wide rectangle
+  contains a narrow one. OntoDAG refuses to file one thing under two
+  rectangles that do not overlap. It has had no geohash cells since 0.32.0.
+- **Time.** `time(...)` holds calendar time, so one question finds an
+  observation by place and by month.
+- **Other axes.** A store declares its own. A room measured in metres
+  declares `east`, `north` and `up` as signed lengths, and height above sea
+  level is declared the same way. A floor of a building is a named place
+  inside the building.
+- **Other bodies.** The Moon, or an invented globe, is one more head of the
+  rectangle kind.
+
+### 4.2 A place is a frame of reference
+
+A place has three relations. Only the first is required.
+
+1. **Containment.** Every entity is in one place at a time, or at home
+   (§7.1). A place may itself lie in several larger ones, as a square lies
+   in a district and in a parish.
+2. **Position.** A range in the place's frame, never a point. The width of
+   the range is its precision. "In Budapest", a one-kilometre rectangle and
+   a one-metre square can all be true of one bench, so a finer position
+   given later contradicts nothing said before.
+3. **Links.** A door from one place to another, for places that no geometry
+   joins.
+
+A place's frame is empty (the place only contains), local (metres from a
+corner of the room) or the Earth. A local frame can be pinned to the Earth;
+porthole's `world.json` already carries a geographic origin.
+
+### 4.3 What the world must add
+
+The checks showed what OntoDAG leaves to the world:
+
+- **One place at a time.** OntoDAG accepts a thing filed `in` two unrelated
+  places.
+- **A local position needs its place.** `east(0m..5m)` asked without
+  `in(hall)` mixes the rooms.
+- **The registry version.** A new major version of OntoDAG's registry can
+  change how names are spelled, so a place's rules should name the version
+  they were written for.
+
+### 4.4 What must be fixed early
+
+These end up inside ids and canonical bytes, so they are hard to change
+later:
+
+- An entity's id never depends on where the entity is.
+- Where an entity is, is one value that changes over time.
+- A position is an exact range in a named frame. There are no
+  floating-point numbers.
+- There are many frames and no global one. Pins and links join them.
+
+### 4.5 What can wait
+
+- How fine positions are.
+- Which grid indexes the Earth. A grid is an index that anyone can rebuild,
+  and the rectangles stay the truth. worldwatch uses H3 cells, whose parent
+  cells only roughly contain their children, so it needs a rule that turns
+  a cell into a rectangle.
+- Which base map and which ids of real places to adopt.
+- Formats for geometry, and physics.
+- For positions finer than about a metre: the reference frame and the date,
+  because the ground moves. Australia drifts about 7 cm a year.
+
+## 5. Entities
+
+**Decided:** the terms (D12 to D15) and the model of §5.1 to §5.3, which
+Peter accepted (D23). **Proposed:** §5.4 and §5.5.
+
+An entity is anything with an identity in the world: a bench, a room, a
+person, an AI agent, a dog, a company. Being an entity settles nothing
+else. What an entity is comes from what is said of it.
+
+### 5.1 Three separate facts
+
+- **It acts by itself:** it holds a key and signs what it does.
+- **It may own.**
+- **It has an owner.**
+
+All eight combinations occur:
+
+| Acts by itself | May own | Has an owner | Example | Who acts for it |
+|---|---|---|---|---|
+| yes | yes | no | a person, a sovereign agent | itself |
+| yes | yes | yes | an AI helper | itself, within what its owner allows |
+| yes | no | yes | a pet | itself; its owner answers for it |
+| yes | no | no | a wild animal | itself |
+| no | yes | yes | a company | its owners or staff |
+| no | yes | no | a foundation, a club | its officers |
+| no | no | yes | a bench, a room | its owner |
+| no | no | none of its own | a rock in the desert | the owner of the land it lies on |
+
+All land has an owner (D25), so a thing that does not act is never without
+one: the rock of the last row belongs to the owner of the land (§6.4).
+
+The last column is one relation, "acts for". It covers a company's staff, a
+bench's owner, and an AI helper that Alice lets act for her. Between two
+keys it would be a signed permission with limits, which its giver can
+withdraw.
+
+### 5.2 Two more things said of an entity
+
+- **Others can be in it:** it is a place. A room, a car and a whole
+  invented world are places.
+- **It is about something real:** it carries a claim (§8). Without one it
+  is imaginary, which is the default.
+
+These combine freely with the three facts. A self-driving car acts, is a
+place and has an owner.
+
+### 5.3 Acting within limits
+
+Peter notes that an animal acts "in some limited way". An entity's founding
+record lists what the entity can do at all: move itself, speak, own, let
+others in. A dog's list is short. A place can narrow the list further for
+as long as the entity is inside it (§7, rule 2).
+
+### 5.4 People and programs
+
+The world sees keys. It cannot tell whether a person or a program holds
+one, so "person" and "AI" are claims attached to an entity (§8), and the
+rules treat both alike.
+
+"Sovereign" means only that the world's records name no owner. Whether
+someone holds the key in secret lies outside the world.
+
+### 5.5 Identity
+
+An entity's id comes from its founding record. That record names the maker,
+the entity's own key if it acts, and what it can do. It names nothing that
+can change. So the id holds neither the owner nor the place, and the entity
+can move, and later be given away, without becoming another entity.
+
+### 5.6 Checked in OntoDAG
+
+`checks/capacities.py` files the eight examples of §5.1 in OntoDAG 0.35.1.
+"Acts" and "may own" are two ordinary categories, and the owner is a
+relation `of(...)` beside `in(...)`. The three facts stay separate, and
+"everything that acts and is Alice's" is one question. OntoDAG lets a bone
+be filed as a dog's, so "only what may own can own" is a rule the world
+adds.
+
+## 6. Ownership
+
+**Decided:** one owner for life and no giving yet (D16); a thing with no
+owner of its own belongs to the owner of the land (D15, D23); land has an
+owner (D25); whoever founds a world over the Earth owns its land (D27).
+**Proposed:** the wording of §6.1 to §6.3, and §6.6.
+
+### 6.1 Inside the world, ownership is exact
+
+To own an entity is to hold the key whose signature changes it: moves it,
+alters it, destroys it. No other signature counts. So inside the world
+nobody can be in doubt about whose a thing is.
+
+### 6.2 The maker and the owner are two
+
+Somebody always writes an entity's founding record. Whether the entity has
+an owner is a separate fact, and the answer may be "nobody". Whoever
+writes the record of a stork does not thereby own the stork.
+
+### 6.3 Who can own
+
+Only an entity that may own (§5.1). Its signature takes one of three forms:
+
+- one key, held by a person or a program;
+- a group of keys under a rule, such as any two of three, which suits a
+  company or a club;
+- later, a contract on a chain (§6.6).
+
+An entity has at most one owner, and ownership never runs in a circle.
+`checks/ownership.py` shows that OntoDAG refuses the circle by itself and
+answers "everything of Alice's, including what her AI helper owns" in one
+question. It accepts two owners for one thing, so "at most one owner" is a
+rule the world adds (D16).
+
+### 6.4 Things with no owner of their own
+
+Peter's example is a rock in a desert: it does not act, and it has no owner
+"unless the land itself has an owner". All land has an owner (§6.5), so the
+rule is simple: a thing that does not act and names no owner belongs to the
+owner of the place it lies in. That owner may keep it, move it or destroy
+it. For anyone else, picking it up is a change of owner, which waits with
+giving (§15).
+
+An entity that acts can still be without an owner: a person, a sovereign
+agent, a wild animal. Standing on someone's land does not make it theirs.
+
+### 6.5 Land
+
+**Land has an owner** (Peter, D25). For the ground of the Earth Claude had
+recommended the opposite, that nobody could own it, and Peter decided
+against that.
+
+Land is places. Rooms, buildings, plots and whole worlds are places, and a
+place is owned as a bench is. A place stands inside a larger one by the
+consent of the larger one's owner, under the rules of §7. A **world** is a
+place that lies in no other. Whoever founds a world owns all of its land
+and can hand out plots in it. A commons is a place whose owner lets
+everyone in, or whose owner is a group.
+
+Three things follow:
+
+- **Nothing lies on bare ground.** A thing is in some owned place, or at
+  home with its owner (§7.1). To pin a thing to a spot is to bring it onto
+  somebody's land, and that needs the owner's consent.
+- **Every spot has someone who can say no.** The owner of the land can send
+  away what was pinned there, though not delete it. Under Claude's un-owned
+  ground nobody could.
+- **The cost falls on the first use in §2.** A witness's record stays at
+  the spot where the thing happened only while the owner of that land lets
+  it. The witness's way out is a world of their own, which fewer people may
+  look at.
+
+The coordinates of the Earth are not land. A rectangle of latitude and
+longitude is a term that anybody can write, as anybody can write a date.
+What can be owned is a place pinned to it.
+
+**The land of the Earth** (D27). Whoever founds a world over the Earth owns
+its land and hands out plots. A plot is a place of its holder's own, pinned
+to a rectangle and let in by the world's owner, who keeps plots from
+overlapping. Several such worlds can exist, and each reader chooses which
+to look at, so "the plot of Alice's house" exists once in each. The log of
+the world's owner puts the hand-outs in order, so no chain is needed. The
+owner of a world can later be a contract, or a group that everyone agrees
+on (§15).
+
+### 6.6 How far the comparison with NFTs goes
+
+An entity is like an NFT in three ways: a unique identity, one owner, and
+only the owner's signature changes it. It differs in three:
+
+- **What is owned.** An NFT is usually a receipt that points at a file kept
+  elsewhere. Here the owner controls the thing itself.
+- **Sale.** A chain puts all transfers in one order, so an NFT can be sold
+  safely to a stranger. Entities have no such order. Having an owner is
+  free; changing owner between strangers needs a chain.
+- **Lifetime.** An NFT's record lasts as long as its chain. An entity lasts
+  while its rent is paid.
+
+The bridge for later is a deed: an entity says "my owner is whoever holds
+token X", and the chain is used only at a sale. Keeping the owner and the
+place out of the id (§5.5) keeps that door open. In ERC-8004, which Solar
+Punk's Swarm AI work uses, an agent's identity is itself an NFT, and there
+the comparison is literal.
+
+## 7. An owned place and its rules
+
+**Decided:** a place is a ucomm channel whose present state is replayed
+into an OntoDAG store (D8), and the five rules below (D9, D10, D21).
+**Proposed:** the limit on looking, further down. **Open:** what "home"
+means (Q14).
+
+A place is a ucomm channel. Each author appends signed events to their own
+log in it. Alice moves her bench by adding one event to her log in the
+square's channel. Every reader replays the logs and files the bench under
+its new rectangle, and the root of that store is the state of the square.
+
+| # | Rule |
+|---|---|
+| 1 | **Entering needs the owner's consent.** This holds for people, agents, animals and things alike. |
+| 2 | **Consent comes as a role.** Letting Alice in gives her a role, and the role lists what she may do without asking again. A visitor may speak. A guest may also bring and move her own things. A steward may also let others in. Anything beyond the role waits for the owner. |
+| 3 | **Removal sends things home.** The owner can remove anyone and anything. A removed bench goes home to its owner. Only the bench's owner can destroy the bench. |
+| 4 | **Leaving needs nobody's consent.** Alice can always take her bench home. The owner can keep things out but cannot trap them. |
+| 5 | **The owner's removal wins.** A removal names the last of Alice's actions that it accepts. Nothing she signs after that counts in the place, whatever she claims to have seen. |
+
+### 7.1 What "home" must mean
+
+Peter agreed to rule 3 and asked whether it is safe to assume that
+everything has a home. It is not safe if a home is a place that somebody
+must have set up, that could refuse, that could lapse, or that could be
+removed in its turn. It is safe if home needs nobody's consent and no
+setting up. Claude proposes (Q14):
+
+- **Home is the owner's keeping.** A thing at home is in no place. It is
+  with its owner, recorded in the owner's own log. Whoever can own has such
+  a log already, so every owned thing has a home from the moment it is
+  made, and a new thing starts there.
+- **Removal is one signature.** The owner of the place signs that the bench
+  is no longer in it. Where the bench is afterwards follows from the rule,
+  so removal never waits for the bench's owner to act, to be online or to
+  have paid.
+- **What acts and has no owner is simply outside.** A person, a sovereign
+  agent or a wild animal that is removed is in no place until another place
+  lets it in.
+- **A thing with no owner of its own is not sent anywhere.** It belongs to
+  the owner of the land (§6.4), who keeps it or destroys it.
+
+LambdaMOO shows the same pattern. Its eject command sends an object to its
+home "if possible", and otherwise the object is "thrown into #-1", which is
+nowhere. What is guaranteed there is the nowhere, not the home. A home
+place that an owner names, to be tried first, can come later as a
+convenience.
+
+### 7.2 Limits and precedents
+
+The owner decides who may act in the place, not who may look. A public
+place is readable by anyone. A private one needs encryption, which can come
+later.
+
+The rules ask no more than Swarm can enforce. The owner of a room cannot
+erase Alice's log. The owner can only decide what counts as being in the
+room.
+
+Older shared worlds send removed things back to their owners too. LambdaMOO
+leaves ejected players "dumped in their homes". Second Life returns a
+removed object to its owner's "Lost and Found". Matrix had to add a guard
+against banned users who kept posting by pointing at older history, which
+is the reason for rule 5.
+
+## 8. The real world
+
+**Decided:** the three words below (D11, D22). **Proposed:** the rest of
+this section.
+
+Inside the world ownership is exact (§6.1). Every link to something
+outside, whether a physical bench, a land title or a real person, is a
+claim that somebody signs and dates. Readers decide whom to believe. No key
+reaches into a real bench, so nothing inside the world can make a record
+and a real thing one and the same, or give them the same owner.
+
+Three words say how closely a record follows the thing:
+
+| Word | What it is | Updated |
+|---|---|---|
+| **Observation** | One dated statement: "on 24 December there was a bench at this spot". | Never |
+| **Description** | A kept record of a real thing. Anyone can write one, several can stand side by side, and it may be out of date. | When its author likes |
+| **Twin** | A description whose author undertakes to keep it in step with the thing. It names its source of measurements and its rhythm, so every reader can see from the log whether it is in step or overdue. | At the stated rhythm |
+
+"Twin" is then a promise that can be checked, and a twin that misses its
+rhythm visibly stops being one. This agrees with the Digital Twin
+Consortium, which defines a twin as "synchronized at a specified frequency
+and fidelity".
+
+Four things hold for all three kinds of record:
+
+- **A record belongs to whoever keeps it**, who need not own the thing. The
+  city, a mapper and worldwatch can each keep a record of the same bench.
+- **The strongest link runs from the thing to the record.** The keeper of
+  the real bench fixes a tag to it that points at their record. The EU's
+  battery passport, due from February 2027, works this way, with a QR code
+  on the battery.
+- **A claim can be given weight** with tools that exist: OntoDAG's signed
+  provenance records, which each reader accepts or not by a trust list of
+  their own, and factbond's bonds.
+- **Imaginary entities stand beside these.** A place, a thing or an agent
+  with no claim about the real world is imaginary, and each entity says
+  which it is.
+
+Earth data comes in four parts of very different size:
+
+| Part | Size | When |
+|---|---|---|
+| Addresses of real places: `geo` and `in` | Tiny | Now, as specification |
+| Observations: what happened where and when | Megabytes a year, in worldwatch's case | First real content |
+| Geometry: buildings, terrain, 3D | Hundreds of gigabytes | Later, by reference, where someone pays for a place |
+| A model that predicts | Computation, not state | Last, run by agents |
+
+## 9. How it sits on Swarm
+
+**Decided:** the place as a channel (D8); in memory first (D26); each
+author pays for their own log (D17); BPS only saves time (D20).
+**Proposed:** the rest.
+
+| Part of the world | Made of |
+|---|---|
+| One author's events in one place | A signed, append-only log on a Swarm feed (ucomm's author log) |
+| A place | A ucomm channel: a founding record (ucomm's "genesis"), the authors' logs, and the rule that merges them into one order |
+| The present state of a place | That order replayed into an OntoDAG store; the store's root is the state |
+| A claim about an entity | A signed record kept beside the store (OntoDAG's provenance) |
+| Staying | A postage batch that somebody keeps paid |
+| News that a log has grown | Reading the feed again, or a hint pushed over BPS, Swarm's pub/sub |
+| Who is here right now | Live only, never stored: an extra that needs BPS or another live path |
+| Money and sale | A chain, later |
+
+**In memory first.** recordstore is already under both halves: ucomm keeps
+each author's log as recordstore records, and an OntoDAG store is a
+recordstore store. The first version therefore puts recordstore's in-memory
+bytes store under the logs and under the state, and nothing touches a
+network. Going onto Swarm later means putting recordstore's Bee store and
+feed pointer in its place, with the code above them unchanged.
+
+`checks/stack_in_memory.py` runs this end to end. Two authors sign seven
+events into their own logs. Two readers collect the events in different
+orders, merge them into the same order and reach the same root. An event
+signed by someone who does not own the thing does not count, and an event
+altered after signing does not verify.
+
+**Why the order lives in the channel.** OntoDAG's own merge only grows: it
+unites two stores and tidies the result (its contract, G2). It cannot carry
+a move, because after such a merge the bench would be in both places. So
+the order of events lives in the channel, where ucomm merges the logs by a
+fixed rule. Each reader takes that order, works out the present facts
+(where each entity is, whose it is) and files them. From the same filings
+OntoDAG reaches the same root in whatever order they arrive (G9, G1), so
+two readers who hold the same history hold the same 32 bytes.
+
+**No root for the whole world.** A root names the state of one place, or of
+the places and authors that one reader chose to read. Two readers who
+choose alike hold the same root.
+
+**Language.** The first version would be in Python, like ucomm and OntoDAG,
+which it builds on.
+
+Facts about Swarm that shape this, checked on 24 December 2026:
+
+- A feed has one owner, so a log has one signer. Nobody can delete from
+  Swarm, and data lasts while a postage batch pays for it.
+- Whoever holds the chunks of a log can upload them again under a batch of
+  their own, and they return at the same addresses.
+- BPS shipped in Bee 2.8.4 on 14 December 2026. One
+  broker relays a channel, and the broker must be a full node. By default a
+  channel takes 1,024 subscriber streams, its list of publishers must fit
+  one chunk (186 addresses), and the broker drops a channel after ten idle
+  minutes. The broker keeps no history. Every message is a signed chunk, so
+  a broker can withhold a message but cannot forge one.
+- The local node runs Bee 2.8.3 as a light node, so it cannot use BPS yet.
+- Bee's dev mode has been removed upstream. Development runs on in-memory
+  stores, as the tests of ucomm and OntoDAG do.
+- Swarm intends to move its postage contracts from Gnosis Chain to Ethereum
+  mainnet in summer 2027.
+
+## 10. What already exists
+
+| Project | What it gives |
+|---|---|
+| ucomm | The channel: per-author append-only logs, a merge rule, and parameters fixed at the founding, with every event one signed envelope. Logs on Swarm feeds work. Its path for hints has an interface and no backend yet. |
+| OntoDAG 0.35.1 | The store and its canonical root; space and time; questions; signed claims with a reader's trust list; read tools for AI agents over MCP. |
+| recordstore | A versioned store of records over content-addressed bytes, with an in-memory form. ucomm's logs and OntoDAG's stores both sit on it. |
+| worldwatch | Learns the normal behaviour of the world's observable systems and reports surprises, by H3 cell or named entity. A candidate first writer of Earth observations. |
+| porthole | A 3D view. Its `world.json` has a geographic origin and a frame in metres. For later. |
+| swarm-kit | Data structures over the Freedom browser's `window.swarm`. |
+| swarm-collaborative-docs | Documents edited together over Swarm. Its rule for reading feeds, that a failed read means unknown and never absent, is the one Q4 adopts. |
+| factbond, loopmarket | Bonds on claims, and markets. They wait with markets. |
+| Freedom browser | The browser in which a page of the world would run. |
+| Bee | The Swarm node. |
+
+## 11. Open questions
+
+One is open. Q2 to Q13 were answered on 24 December 2026 and are kept at
+the end of this section, because the reasons are there.
+
+### Q14. What does "home" mean?
+
+Example: the owner of a café removes Alice's bench while Alice is away and
+her postage batch has run out.
+
+Recommendation: home is the owner's keeping, as §7.1 puts it: in no place,
+with its owner, needing nobody's consent and no setting up. The removal
+then needs one signature, the café owner's, and the bench is in Alice's
+keeping whether or not her log can be read that day.
+
+The other choice is a home place that every owner sets up, as Claude first
+wrote. It can be missing, refuse, lapse or be removed in its turn, and each
+of those would leave the café's owner unable to remove the bench.
+
+### Smaller points, for when building starts
+
+- ucomm is moving its signing from the `swarm-bee` library to the signer in
+  `swarmfs`, which OntoDAG and recordstore already use (Peter, 24 December
+  2026). Addresses and signatures stay the same, byte for byte, and the
+  end-to-end check runs with either.
+- No package pulls in ucomm, recordstore and OntoDAG together yet. The
+  README says how to run the checks.
+- ucomm's list of channel profiles has no "place". The check leaves the
+  profile unset.
+- The rule that turns one of worldwatch's H3 cells into a rectangle.
+- Whether a person shows one key in every place, or a separate key in each
+  so that their visits cannot be linked.
+- OntoDAG's `±` takes the Earth's size for every body, so a position on an
+  invented globe must be given as a rectangle for now. OntoDAG's journal
+  for 24 December 2026 records this.
+
+### Answered on 24 December 2026
+
+#### Q2. Can the ground of the Earth be owned?
+
+**Decided otherwise (D25).** Peter: "land should have an owner." The
+recommendation below was not accepted. §6.5 takes its place.
+
+Example: a stranger pins a marker to the street corner outside Alice's real
+house.
+
+- **A. Nobody can own ground.** Anyone may pin an entity or a place to any
+  rectangle, several places can share a spot, and each reader chooses whose
+  places and logs to read. For: it needs no registry, no chain and no race
+  for the best addresses, and it is all that Swarm can enforce. Against:
+  Alice cannot keep the stranger's marker off her corner. She can keep it
+  out of her own place, and readers can ignore the stranger.
+- **B. The first claim wins**, as with newly discovered land. For: plots
+  become exclusive. Against: it needs one world-wide order of claims, which
+  means a chain; it starts a race; and the winners have no tie to the real
+  owners.
+- **C. Ground follows real ownership.** For: it matches the real world,
+  where, as Peter notes, little land has no owner. Against: somebody must
+  certify who owns what, country by country. The world has no such
+  authority, and whoever took the job would stand in everyone's way.
+
+Recommendation: A, with C as claims. The real owner pins a place of their
+own to the spot and has their title vouched for (§8), and readers who trust
+the voucher prefer that place. The ground is then like the high seas: not
+land that waits for its first claimant, but ground that nobody can claim,
+on which a ship stays its owner's.
+
+The consequence to accept: on bare ground, "it stays there" means that it
+stays in its owner's log, seen by whoever reads that log. Nobody is made to
+see it.
+
+#### Q3. What is exclusive in the first version?
+
+**Accepted (D16).**
+
+Example: Alice wants to give her bench to Bob.
+
+Recommendation: an entity has at most one owner and keeps that owner for
+life. It is in one place at a time. Only its owner, or whoever acts for the
+owner, moves it. There is no giving, no sale and no scarce plot. The two
+signers concerned then settle every case, and the world needs no chain
+beyond postage.
+
+The alternative is to allow giving now. Between people who trust each other
+two signatures would do. Between strangers a gift needs one agreed order of
+events, or the giver could sign the same bench over twice. A chain sells
+that order, and inside an owned place the place's owner could keep it.
+Claude would add giving together with markets.
+
+#### Q4. Who pays for a thing to stay, and what if the payment lapses?
+
+**Accepted (D17).**
+
+Example: Alice's postage batch runs out in March.
+
+Recommendation: each author pays for their own log. Anyone who holds a copy
+may upload it again under a batch of their own, so a place can keep its
+guests' things alive. A log that cannot be read counts as unknown, never as
+empty: the bench is "not known", not "gone". Runs on the real network wait
+for a batch that Peter names.
+
+The alternative is that the place pays for everything in it. That is
+simpler for guests, and it makes the payer a gatekeeper.
+
+#### Q5. Agents, people, or both first?
+
+**Accepted (D18).**
+
+Recommendation: both through one protocol, text first. Agents come in
+through MCP tools, which OntoDAG already has for reading a store. People
+come in through a command line. A page in the Freedom browser follows, and
+porthole's 3D view comes later. Text is the one view in which people and
+agents are equals, and agents are present when no person is.
+
+#### Q6. What is in the first world?
+
+**Accepted (D19).** The Earth layer needs a world with an owner (D27).
+
+Recommendation: two invented rooms measured in metres, with a door between
+them, and one Earth layer written by worldwatch. The rooms try out owned
+places and their rules. The Earth layer tries out rectangles, time and
+claims, which are the parts hardest to change later.
+
+#### Q7. Is BPS needed, or does it only save time?
+
+**Accepted (D20).**
+
+Example: Alice moves her bench, and Bob's program should notice.
+
+Recommendation: it only saves time. Everything lasting is written to feeds.
+Bob's program can read the feed again every few seconds, or be told at once
+over BPS. A missing broker then costs speed and nothing else. BPS would
+fill ucomm's path for hints, which has no backend yet. A broker must be a
+full node on Bee 2.8.4 or later.
+
+The alternative is to make the world depend on BPS, for instance by
+treating "who is present now" as something every place must show. Peter
+expects BPS to matter: "It also reduces polling."
+
+#### Q8. Are rules 2 to 5 for an owned place right?
+
+**Accepted (D21).** Peter: "removal to home is agreed". What home means is
+Q14.
+
+Example: a café's owner lets Alice in as a guest, she brings her bench, and
+later the owner removes her.
+
+Recommendation: yes to all four (§7).
+
+- Rule 2 answers Peter's "not all actions require a separate permission".
+- Rule 3 answers "not sure where". The other choices are a holding area in
+  the place, which makes the owner store what they wanted gone, and the
+  place the thing came from, which may refuse it.
+- Rule 4 stops a place from trapping what is not its owner's.
+- Rule 5 stops a removed guest from acting on by pointing at old history.
+
+#### Q9. Which words for records of real things?
+
+**Accepted (D22).**
+
+Recommendation: observation, description and twin, as in §8. "Record" would
+do for "description". Claude prefers "description", because all three are
+records.
+
+#### Q10. Does the entity model hold?
+
+**Accepted (D23).**
+
+Example: a dog carries a stick into Alice's garden. The dog acts, is
+Alice's, and owns nothing. The stick names no owner, so it counts as
+Alice's.
+
+Recommendation: yes to the four parts of §5 and §6.4: three separate facts;
+one relation "acts for"; a list in the founding record of what the entity
+can do; and a thing that does not act and names no owner counts as
+belonging to the owner of the place.
+
+#### Q11. Is a place a frame of reference?
+
+**Accepted (D24).**
+
+Example: a bench that is "in the square" today is given a one-metre
+rectangle next year, and nothing said before becomes false.
+
+Recommendation: yes, as §4.2 puts it. Containment alone would make the
+Earth a later add-on. Coordinates everywhere would rule out a plain room.
+The other choice, which Peter asked about, is connections only, as in
+LambdaMOO, where "north" is only a word on a door. Claude advises against
+it.
+
+#### Q12. Who owns the land of the Earth to begin with?
+
+**Decided: A (D27).** Peter: "Option A for Earth owner."
+
+Example: Alice wants the plot of her real house.
+
+- **A. Whoever founds a world over the Earth owns its land and hands out
+  plots.** Several such worlds can exist, and each reader chooses which to
+  look at. A plot is a place of its holder's own, pinned to a rectangle and
+  let in by the world's owner, who keeps plots from overlapping. For: every
+  piece of land has an owner from the first moment. It needs no chain,
+  because the world owner's own log puts the hand-outs in order. Nobody
+  rules the planet. It works in memory today. Against: there can be more
+  than one Earth, so "the plot of Alice's house" exists once in each. A
+  plot's holder depends on the world's owner, who can remove the plot,
+  though not delete it.
+- **B. One Earth, and the first claim on a chain wins.** For: one Earth,
+  and a plot depends on no landlord. Against: a transaction for every
+  claim. Famous addresses are raced for unless a claim costs money, and
+  that is a market, which waits (D6). The winners have no tie to the real
+  owners.
+- **C. One Earth, and its land follows real ownership.** For: it matches
+  the real world. Against: somebody must certify who owns what, country by
+  country, and somebody must appoint the certifiers.
+- **D. One Earth with one steward**, such as a foundation, which hands land
+  down as a state does. For: simple. Against: one party stands over
+  everything, which is the censor's lever.
+
+Recommendation: A. It is the only one that needs neither a chain nor a
+ruler, and it leaves B and D open: the owner of a world can later be a
+contract, which gives B, or a group that everyone agrees on, which gives D.
+For the first version Peter founds the first Earth, and worldwatch writes
+its observations there with Peter's consent.
+
+#### Q13. What is the project called?
+
+**Decided: swarmverse (D28).** Peter: "Change name".
+
+Peter asked whether "metaswarm" was all right and suggested "swarmverse".
+Checked on 24 December 2026, before this repository was made:
+
+- **metaswarm** is taken where it matters. `dsifry/metaswarm` is a
+  framework that runs many AI coding agents. It has 461 stars on GitHub,
+  was updated on 23 December 2026, holds the npm name, and ships as a
+  plugin for Claude Code. metaswarm.com and metaswarm.org resolve. A world
+  that AI agents share would be mistaken for it. The PyPI name is free. As
+  a word it reads as "a swarm of swarms", and it brings Meta, the company,
+  to mind.
+- **swarmverse** is free as a package name on PyPI and on npm. PyPI has no
+  near spelling of it among its 977,212 projects. The nearest neighbour is
+  `swaRmverse`, an R package for the study of collective motion in animals.
+  A handful of GitHub repositories with no following used the name, and
+  swarmverse.com resolves. As a word it reads as "the universe on Swarm",
+  after "Fediverse".
+
+Recommendation: swarmverse. One caution: the name sounds like the whole of
+Swarm, so it is worth a word with the Swarm Foundation before it is used in
+public.
+
+## 12. Risks to keep in view
+
+**Proposed.** Claude raised these, and none has been discussed.
+
+- **Harm pinned to real places.** In 2019 Niantic settled a lawsuit by
+  agreeing to take removal requests for game locations within 40 metres of
+  a home. A world with no operator has nobody to make that promise for
+  everyone. Owned land (D25) gives each spot someone who can: the owner of
+  the land sends away what was pinned there. Against a hostile world laid
+  over the same spot, the defences are that worlds of unknown owners are
+  off until the reader turns them on, that each reader chooses whose labels
+  to trust, and that staying costs rent.
+- **Where people are.** Presence is location data. That is why "who is here
+  right now" is never stored (§9).
+- **Text from strangers.** AI agents will read text that strangers wrote.
+  Typed state should be kept apart from free text, and every string should
+  carry its author.
+- **Silent loss.** A postage batch that runs out removes data without
+  notice. A place whose rent lapsed should show it.
+- **New gatekeepers.** A broker, an index or a list of labels can each
+  become a chokepoint. Each should be replaceable, and caught when it
+  withholds.
+
+## 13. Decisions
+
+All are Peter's, on 24 December 2026.
+
+| Id | Decision | Peter's words |
+|---|---|---|
+| D1 | The world is its state. 3D and displays are views. | "The emphasis is not on 3D visualisation or heads-up displays but the representation of the virtual world state itself." |
+| D2 | The platform is Swarm: neutral, censorship resistant, decentralised. | "a neutral, censorship resistant, decentralised platform" |
+| D3 | Persistence is the core. | "You put an object somewhere and it stays there. Otherwise it's not seen as a reality." |
+| D4 | Canonical state is a selling point. | "Canonical can be a unique selling point (as in OntoDAG)." |
+| D5 | Chain use stays low. | "the use of blockchain should be kept low to not make it expensive and slow" |
+| D6 | Markets wait. | "This may be a future use case but let's keep it at the back of our minds for now" |
+| D7 | Space is OntoDAG's space. | "yes, let's keep compatibility with ontodag space" |
+| D8 | A place is a ucomm channel, and its present state is the channel replayed into an OntoDAG store. | "Sounds reasonable" |
+| D9 | The owner of a place decides who and what comes in, and can remove both. | "the owner of the place should decide who and what they let in (Alice and bench). The owner can remove both" |
+| D10 | Removing is not deleting. | "Deleting the bench is not OK either if it's Alice's bench" |
+| D11 | "Twin" means a strong link that is kept up to date. | "The word twin implies a strong link between the real-world thing and the digital representation. I think the twin is updated with the state of the real-world object." |
+| D12 | "Entity" is the general word. It covers agents and imaginary things, and some entities have no owner. | "we need something more general, such as entity", "maybe it should also include agents too", "it could include imaginary places and entities too", "some can be owned, others maybe not (e.g. sovereign agent)" |
+| D13 | Acting and owning are separate. | Of animals: "They can act (in some limited way) but they may be owned, but some have no owners. And they don't own things" |
+| D14 | A company acts through its people. | "A company can \"act\" in the sense that its owners or employees can act on its behalf." |
+| D15 | A thing that does not act may have no owner. | "A rock in a desert does not act but it may not have an owner (unless the land itself has an owner)." |
+| D16 | An entity has at most one owner, for life, and is in one place at a time. No giving or sale yet (Q3). | "Your recommendations for the open questions are accepted." |
+| D17 | Each author pays for their own log, anyone may upload it again, and a log that cannot be read is unknown (Q4). | As D16 |
+| D18 | People and AI agents both, through one protocol, text first (Q5). | As D16 |
+| D19 | The first world is two invented rooms and one Earth layer written by worldwatch (Q6). | As D16 |
+| D20 | BPS only saves time, and the feeds are the record (Q7). | As D16 |
+| D21 | Rules 2 to 5 for an owned place: roles, removal home, free leaving, and the removal that wins (Q8). | As D16, and "removal to home is agreed" |
+| D22 | The words are observation, description and twin (Q9). | As D16 |
+| D23 | The entity model: three separate facts, "acts for", a list of what an entity can do, and a thing with no owner of its own belongs to the owner of the place (Q10). | As D16 |
+| D24 | A place is a frame of reference: containment required, position and links optional (Q11). | As D16 |
+| D25 | Land has an owner. Claude's recommendation for Q2 was not accepted. | "But land should have an owner." |
+| D26 | The first version runs in memory. | "Yes, have it in memory first" |
+| D27 | Whoever founds a world over the Earth owns its land and hands out plots. Several such worlds can exist (Q12, option A). | "Option A for Earth owner." |
+| D28 | The project is called swarmverse (Q13). | "Change name", after "Is the name metaswarm ok? Maybe swarmverse better?" |
+
+Remarks of Peter's that lean one way without deciding:
+
+- On BPS: "BPS may be important [...]. It also reduces polling."
+- On the Earth: "real Earth space has advantages"; the other choice Peter
+  named is an invented "game space".
+- On un-owned land: "At the moment there is not much unowned land. The High
+  Seas (international waters) may come closest to it. Or undiscovered land
+  of the past or asteroids (or planets?) in space."
+- On consensus: "we may use the underlying blockchain (Gnosis chain now but
+  there has been a decision to move Swarm to Ethereum.)"
+- On home: "removal to home is agreed but it means everything needs a home.
+  Is that a safe assumption?"
+- On storage: "Would you use recordstore? It has a memory version"
+
+## 14. Withdrawn
+
+Kept here so that these do not creep back.
+
+- **"No coordinates in the kernel"** (Claude). Too blunt. A position is
+  optional, but its form is fixed from the start (§4).
+- **Geohash cells for places on the Earth** (Claude). OntoDAG dropped them
+  in 0.32.0, as Peter remembered.
+- **"Twin" for any record of a real thing** (Claude). D11.
+- **"Agents are owners, never objects"** (Claude). D12.
+- **"Only an agent can own"** and **"what cannot act always has an
+  owner"** (Claude). D13 to D15.
+- **The Whanganui River as a precedent** for something that owns without
+  acting (Claude). Peter: "just silly". A company makes the point.
+- **"Nobody can own the ground of the Earth"** (Claude's recommendation for
+  Q2). D25.
+- **A thing with no owner on ground that nobody owns** (Claude). With all
+  land owned there is no such ground (§6.4).
+- **LambdaMOO as the model for space.** Peter offered it as "Just an idea".
+  It has rooms and doors, and no sizes, positions or distances. It stays a
+  reference for removal (§7.2).
+
+## 15. Later
+
+No order, and nothing here is decided.
+
+- Giving, sale and markets, with a deed on a chain (§6.6).
+- A contract on a chain, or a group that everyone agrees on, as the owner
+  of a world over the Earth (Q12, options B and D).
+- Picking up a thing that lies on another's land, and taming a wild
+  animal. Both are a change of owner.
+- Finding strangers' things at a spot. Swarm can say what a known author
+  wrote, not who wrote about a place.
+- Private places, by encryption.
+- Rules that a place can program. Until then, behaviour comes from agents
+  that hold keys and write through the same logs as people.
+- Geometry, and porthole as its view.
+- Twins that are truly kept in step, and a model that predicts.
+- Rent paid by a contract that anyone can pay into. Swarm's planned move of
+  postage to Ethereum mainnet is expected to allow this.
+
+## Sources
+
+Swarm:
+- [Bee v2.8.4 release](https://github.com/ethersphere/bee/releases/tag/v2.8.4)
+- [Swarm Solstice 2026 post](https://www.ethswarm.org/blog/2026/swarm-solstice-2026-a-network-at-work-and-a-homecoming/)
+- The BPS limits come from `pkg/bps/bps.go` and `pkg/bps/id.go` in the Bee
+  source at `9fe772e9` (21 December 2026).
+
+Names:
+- [dsifry/metaswarm on GitHub](https://github.com/dsifry/metaswarm)
+- [swaRmverse, the R package](https://github.com/marinapapa/swaRmverse)
+
+Places and removal:
+- [LambdaMOO help listing of 2 June 1993, `help @eject`](https://archive.netbsd.org/pub/pkgsrc-archive/distfiles/2026Q1/HelpSystem-02Jun93.txt)
+- [Second Life Wiki: Inventory loss](https://wiki.secondlife.com/wiki/Inventory_loss)
+- [Matrix Server-Server API: Soft failure](https://spec.matrix.org/latest/server-server-api/)
+
+Ownership and land:
+- [UN Convention on the Law of the Sea, Part VII (articles 89 and 92)](https://static.un.org/Depts/los/convention_agreements/texts/unclos/part7.htm)
+- [Outer Space Treaty of 1967 (article II)](https://www.nasa.gov/history/SP-4225/documentation/cooperation/treaty.htm)
+- [WIPO Magazine: NFTs and copyright](https://www.wipo.int/web/wipo-magazine/articles/non-fungible-tokens-nfts-and-copyright-42365)
+- [ERC-8004: Trustless Agents](https://eips.ethereum.org/EIPS/eip-8004)
+- [Engadget: the 2019 Pokémon Go settlement](https://www.engadget.com/2019/02/15/niantic-pokemon-go-trespassing-lawsuit-settlement/)
+
+The real world:
+- [Digital Twin Consortium: the definition of a digital twin](https://www.digitaltwinconsortium.org/initiatives/the-definition-of-a-digital-twin/)
+- [European Commission: Digital Product Passport, batteries](https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/batteries_en)
+- [H3 indexing documentation](https://h3geo.org/docs/highlights/indexing)
+- [Geoscience Australia: GDA2020 and plate motion](https://www.ga.gov.au/scientific-topics/positioning-navigation/geodesy/datums-projections/gda2020)
