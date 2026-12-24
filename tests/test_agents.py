@@ -241,3 +241,25 @@ def test_the_command_line_serves_an_agent_that_acts(tmp_path, capsys, monkeypatc
     assert said == "bob asks to be let into hall"
     monkeypatch.setattr("sys.stdin", io.StringIO(""))
     assert main(["--home", str(tmp_path), "serve", "hall", "--as", "nobody"]) == 1
+
+
+def test_an_agent_gets_no_signature_from_another_key_in_the_home(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """The home holds Alice's key and Bob's. An agent that signs as Bob
+    asks for Alice's bench to be put in Bob's den. At a person's keyboard
+    the command would have Alice's key make the bench known there. For
+    the agent it does not: no event in the den is signed by Alice."""
+    from ucomm.signing import address_of
+
+    from swarmverse.world import World
+
+    server = acting(tmp_path)
+    assert main(["--home", str(tmp_path), *"place den --as bob".split()]) == 0
+    alice = address_of(World(tmp_path).signer("alice"))
+    for command in (["put", "bench", "den"], ["ask", "den", "bench"],
+                    ["give", "den", "alice", "guest"]):
+        result = ask(server, "tools/call", name="act", arguments={"command": command})
+        assert result["isError"] is True, command
+        assert "this home does not hold the maker's key" in result["content"][0]["text"]
+    assert [env for env in World(tmp_path).events("den") if env.author == alice] == []
+    said = tool(server, "act", command=["thing", "stool"])["said"]
+    assert said.startswith("stool is bob's")

@@ -353,7 +353,7 @@ def run_as(home: Path, who: str, command: Sequence[str]) -> str:
     if args.who is not None or args.home is not None:
         raise WorldError("the server says who signs and where the world is kept")
     args.who = who
-    answer: str | None = args.run(World(home), args)
+    answer: str | None = args.run(World(home, only=who), args)
     return answer or ""
 
 

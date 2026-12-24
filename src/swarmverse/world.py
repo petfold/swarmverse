@@ -42,10 +42,15 @@ class Refused(WorldError):
 
 
 class World:
-    """The entities, places, keys and logs under one home directory."""
+    """The entities, places, keys and logs under one home directory.
 
-    def __init__(self, home: str | os.PathLike[str]) -> None:
+    With `only`, the world signs with the key kept under that name and with
+    no other, whatever else the home holds. An agent that acts for one key
+    holder gets such a world."""
+
+    def __init__(self, home: str | os.PathLike[str], only: str | None = None) -> None:
         self.home = Path(home)
+        self.only = only
         self._stores: dict[str, RecordStore] = {}
 
     # --- names --------------------------------------------------------------
@@ -80,6 +85,9 @@ class World:
 
     def signer(self, name: str) -> Signer:
         """The key that the home keeps under `name`."""
+        if self.only is not None and name != self.only:
+            raise WorldError(
+                f"{name} does not sign here: this world signs as {self.only} alone")
         path = self.home / "keys" / _checked_name(name)
         if not path.is_file():
             raise WorldError(f"this home holds no key for {name}")
@@ -211,7 +219,7 @@ class World:
         if owner is not None:
             self.know(place, self.name_of(owner))
         record = self.place(name) if name in self.names("places") else None
-        for holder in self.names("keys"):
+        for holder in self.names("keys") if self.only is None else [self.only]:
             if address_of(self.signer(holder)) == founding.maker:
                 self.act(holder, place, ev.make(founding, owner=owner, place=record))
                 return

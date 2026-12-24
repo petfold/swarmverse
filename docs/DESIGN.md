@@ -867,9 +867,11 @@ not written, and the answer says why. Each answer gives the root
 afterwards.
 
 An agent cannot make keys through the server, write files outside the
-world, or sign as anybody else. The server speaks to one program over
-standard input and output and opens no port, so the agent is whoever the
-key's holder started it for.
+world, or sign as anybody else. At a person's keyboard a command also
+signs with other keys in the home when it has to make an entity known
+(§7.9); for an agent it signs with the agent's key alone. The server
+speaks to one program over standard input and output and opens no port,
+so the agent is whoever the key's holder started it for.
 
 ### 7.11 A page
 
