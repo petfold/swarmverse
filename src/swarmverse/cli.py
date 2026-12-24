@@ -24,8 +24,9 @@ from pathlib import Path
 from ucomm.log import merge_causal
 
 from . import events as ev
+from .cells import cell_rectangle
 from .entity import VERBS, Founding
-from .place import AXES, EARTH, ROLES, Position
+from .place import AXES, EARTH, ROLES, Position, PositionError
 from .world import Refused, World, WorldError
 
 Command = Callable[[World, argparse.Namespace], str | None]
@@ -289,6 +290,11 @@ def _at(text: str | None) -> dict[str, str] | None:
         axis, eq, span = part.partition("=")
         if not eq or not axis or not span or axis in at:
             raise WorldError(f"a position reads like east=1m..2m,north=0m..1m, not {text!r}")
+        if axis == "h3":                        # a cell is an index: the rectangle is kept
+            try:
+                axis, span = "geo", cell_rectangle(span)
+            except PositionError as exc:
+                raise WorldError(str(exc)) from exc
         at[axis] = span
     return at
 

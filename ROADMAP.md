@@ -17,8 +17,9 @@ Last updated 25 December 2026.
       ucomm, which lies in another repository.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
-- [ ] **M3: the Earth layer.** The Earth's frame and plots are built in
-      memory. The first Earth is Peter's to found.
+- [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
+      an H3 cell to a rectangle are built in memory. The first Earth is
+      Peter's to found.
 - [ ] **M4: in the browser.** Not started.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
@@ -165,8 +166,8 @@ The steps follow D27.
       rectangle. The replay refuses a place on ground where another place
       stands (§6.5). Built in memory, in an invented world.
 - [ ] A plot handed out in the first Earth (D27).
-- [ ] The rule that turns one of worldwatch's H3 cells into a rectangle
-      (§4.5).
+- [x] The rule that turns one of worldwatch's H3 cells into a rectangle
+      (§4.5, §4.7).
 - [ ] worldwatch writes observations as signed, dated claims filed under
       rectangles, with the consent of the Earth's owner (§8, D19).
 - [ ] A reader chooses which worlds to look at, and worlds of unknown

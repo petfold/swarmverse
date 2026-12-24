@@ -161,7 +161,7 @@ later:
 - Which grid indexes the Earth. A grid is an index that anyone can rebuild,
   and the rectangles stay the truth. worldwatch uses H3 cells, whose parent
   cells only roughly contain their children, so it needs a rule that turns
-  a cell into a rectangle.
+  a cell into a rectangle (§4.7).
 - Which base map and which ids of real places to adopt.
 - Formats for geometry, and physics.
 - For positions finer than about a metre: the reference frame and the date,
@@ -187,6 +187,37 @@ narrower rectangle does not. Several worlds can lie over the same ground
 the rectangle.
 
 Height is left out. It would be one more axis, `up`, as in a room.
+
+### 4.7 From a cell to a rectangle
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/cells.py`).
+
+worldwatch counts in H3 cells: hexagons, of which a parent only roughly
+holds its children. swarmverse files rectangles, which nest exactly. The
+rule between them: a cell becomes the smallest rectangle, with sides on a
+decimal grid, that holds the whole cell.
+
+- The grid suits the cell's size: a hundredth of the cell's edge, or
+  finer. That is two decimal places of a degree for a cell some 160 km
+  across, and five for one of 460 m.
+- The sides of a cell run along great circles, so a side can reach nearer
+  to the pole than both of its ends. The rectangle steps out to hold it.
+- A cell that holds a pole becomes a cap: every longitude, up to the pole.
+  A cell across the 180th meridian becomes a rectangle that crosses it.
+- The cell is an index and is not kept. What is signed and filed is the
+  rectangle: `--at h3=821e07fffffffff` on the command line writes
+  `geo(47.23..50.25,15.81..20.83)`.
+
+A test draws points at random, at every resolution, and finds each inside
+the rectangle of its cell. The rule needs the h3 library, which nothing
+else in swarmverse uses, so it is an optional part of the install.
+
+One cost. Each rectangle steps outward, so the rectangles of neighbours
+overlap, and the rectangle of a fine cell at the rim of a coarse one
+sticks out of the coarse cell's rectangle: in a trial, that of 28 in 100
+cells at the next resolution. A question asked with the coarse rectangle
+misses those. Whoever wants them all asks for what overlaps the rectangle
+(OntoDAG's `overlapping`), or asks with a wider one.
 
 ## 5. Entities
 

@@ -32,7 +32,10 @@ dependencies = [
 swarmverse = "swarmverse.cli:main"
 
 [project.optional-dependencies]
-test = ["pytest>=8", "hypothesis>=6", "mypy>=1.10", "ruff>=0.5"]
+# Only the rule that turns an H3 cell into a rectangle needs h3
+# (src/swarmverse/cells.py).
+earth = ["h3>=4"]
+test = ["pytest>=8", "hypothesis>=6", "mypy>=1.10", "ruff>=0.5", "h3>=4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -44,7 +47,7 @@ testpaths = ["tests"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["ucomm.*", "ontodag.*", "recordstore.*", "swarmfs.*"]
+module = ["ucomm.*", "ontodag.*", "recordstore.*", "swarmfs.*", "h3", "h3.*"]
 ignore_missing_imports = true
 follow_untyped_imports = false
 
