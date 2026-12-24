@@ -1,8 +1,8 @@
 # swarmverse: design so far
 
-Status: draft of 24 December 2026. Claude wrote it from that day's design
-conversation with Peter. Nothing is built yet. Until that day the project
-was called "metaswarm" (D28).
+Status: draft of 25 December 2026. Claude wrote it from the design
+conversation with Peter of 24 and 25 December. Nothing is built yet. Until
+24 December 2026 the project was called "metaswarm" (D28).
 
 Each section says how firm it is:
 
@@ -349,9 +349,8 @@ the comparison is literal.
 ## 7. An owned place and its rules
 
 **Decided:** a place is a ucomm channel whose present state is replayed
-into an OntoDAG store (D8), and the five rules below (D9, D10, D21).
-**Proposed:** the limit on looking, further down. **Open:** what "home"
-means (Q14).
+into an OntoDAG store (D8), the five rules below (D9, D10, D21), and what
+"home" means (D29). **Proposed:** the limit on looking, in §7.2.
 
 A place is a ucomm channel. Each author appends signed events to their own
 log in it. Alice moves her bench by adding one event to her log in the
@@ -372,7 +371,7 @@ Peter agreed to rule 3 and asked whether it is safe to assume that
 everything has a home. It is not safe if a home is a place that somebody
 must have set up, that could refuse, that could lapse, or that could be
 removed in its turn. It is safe if home needs nobody's consent and no
-setting up. Claude proposes (Q14):
+setting up, and that is what Peter chose (D29):
 
 - **Home is the owner's keeping.** A thing at home is in no place. It is
   with its owner, recorded in the owner's own log. Whoever can own has such
@@ -539,22 +538,9 @@ Facts about Swarm that shape this, checked on 24 December 2026:
 
 ## 11. Open questions
 
-One is open. Q2 to Q13 were answered on 24 December 2026 and are kept at
-the end of this section, because the reasons are there.
-
-### Q14. What does "home" mean?
-
-Example: the owner of a café removes Alice's bench while Alice is away and
-her postage batch has run out.
-
-Recommendation: home is the owner's keeping, as §7.1 puts it: in no place,
-with its owner, needing nobody's consent and no setting up. The removal
-then needs one signature, the café owner's, and the bench is in Alice's
-keeping whether or not her log can be read that day.
-
-The other choice is a home place that every owner sets up, as Claude first
-wrote. It can be missing, refuse, lapse or be removed in its turn, and each
-of those would leave the café's owner unable to remove the bench.
+None is open. Q2 to Q13 were answered on 24 December 2026 and Q14 on the
+25th. They are kept at the end of this section, because the reasons are
+there.
 
 ### Smaller points, for when building starts
 
@@ -573,7 +559,7 @@ of those would leave the café's owner unable to remove the bench.
   invented globe must be given as a rectangle for now. OntoDAG's journal
   for 24 December 2026 records this.
 
-### Answered on 24 December 2026
+### Answered
 
 #### Q2. Can the ground of the Earth be owned?
 
@@ -786,6 +772,38 @@ Recommendation: swarmverse. One caution: the name sounds like the whole of
 Swarm, so it is worth a word with the Swarm Foundation before it is used in
 public.
 
+#### Q14. What does "home" mean?
+
+**Decided: the owner's keeping (D29).** Peter chose it on 25 December 2026
+from the three options below.
+
+Example: the owner of a café removes Alice's bench while Alice is away and
+her postage batch has run out.
+
+- **A. The owner's keeping.** The bench is in no place. It is with Alice,
+  and her own log is its record. For: everyone who can own has a log, so
+  every thing has a home from the moment it is made. Removal takes one
+  signature, the café owner's, and never waits for Alice. Against: a thing
+  at home has no position and nobody can see it anywhere, and "in one place
+  at a time" gains the exception "or at home".
+- **B. A home place for every owner.** Every owner sets up a place of their
+  own, and a removed thing goes there. For: a thing is always in exactly
+  one place, with a position, and can be visited. Against: the home place
+  can be missing, or unreadable because its rent ran out, and then the
+  café's owner cannot get rid of the bench. Alice could even make her home
+  refuse the bench, and so keep it in the café. Every owner, a company or
+  an AI agent too, must found and pay for a place before owning anything.
+- **C. Both from the start.** The owner's keeping is the floor, and an
+  owner may name a home place that is tried first, as LambdaMOO does. For:
+  as safe as A, and a removed thing rests somewhere visible when its owner
+  has a place. Against: two mechanisms to build and test in the first
+  version, and to know where a removed thing is, a reader must replay the
+  home place's log as well as the café's.
+
+Recommendation: A. It is the only choice where removing depends on nobody
+but the remover, and a named home place can be added later without
+changing it (§15).
+
 ## 12. Risks to keep in view
 
 **Proposed.** Claude raised these, and none has been discussed.
@@ -843,6 +861,7 @@ All are Peter's, on 24 December 2026.
 | D26 | The first version runs in memory. | "Yes, have it in memory first" |
 | D27 | Whoever founds a world over the Earth owns its land and hands out plots. Several such worlds can exist (Q12, option A). | "Option A for Earth owner." |
 | D28 | The project is called swarmverse (Q13). | "Change name", after "Is the name metaswarm ok? Maybe swarmverse better?" |
+| D29 | Home is the owner's keeping: a thing at home is in no place, it is with its owner, and it needs nobody's consent (Q14, option A). | Chosen on 25 December 2026: "The owner's keeping". Peter had asked: "removal to home is agreed but it means everything needs a home. Is that a safe assumption?" |
 
 Remarks of Peter's that lean one way without deciding:
 
@@ -854,8 +873,6 @@ Remarks of Peter's that lean one way without deciding:
   of the past or asteroids (or planets?) in space."
 - On consensus: "we may use the underlying blockchain (Gnosis chain now but
   there has been a decision to move Swarm to Ethereum.)"
-- On home: "removal to home is agreed but it means everything needs a home.
-  Is that a safe assumption?"
 - On storage: "Would you use recordstore? It has a memory version"
 
 ## 14. Withdrawn
@@ -885,6 +902,8 @@ Kept here so that these do not creep back.
 No order, and nothing here is decided.
 
 - Giving, sale and markets, with a deed on a chain (§6.6).
+- A home place that an owner names, tried before the owner's keeping
+  (§7.1, Q14 option C).
 - A contract on a chain, or a group that everyone agrees on, as the owner
   of a world over the Earth (Q12, options B and D).
 - Picking up a thing that lies on another's land, and taming a wild

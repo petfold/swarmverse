@@ -5,13 +5,14 @@ Claude's proposal for carrying out what is decided. Section numbers (§),
 decisions (D) and questions (Q) point into
 [docs/DESIGN.md](docs/DESIGN.md).
 
-Last updated 24 December 2026.
+Last updated 25 December 2026.
 
 ## Status at a glance
 
-- [ ] **M0: design.** Twenty-eight points decided, one question open.
-- [ ] **M1: one world in memory.** A first end-to-end check runs. Rule 3
-      waits for what "home" means (Q14).
+- [ ] **M0: design.** Twenty-nine points decided, no question open. Some
+      sections are still Claude's proposals, and DESIGN.md marks them.
+- [ ] **M1: one world in memory.** A first end-to-end check runs. No
+      decision holds it up.
 - [ ] **M2: on Swarm.** Not started. Waits for a postage batch that Peter
       names.
 - [ ] **M3: the Earth layer.** Not started.
@@ -23,11 +24,7 @@ Last updated 24 December 2026.
 
 ### To decide
 
-The question has a recommendation in DESIGN.md §11, so "yes" is enough if
-Peter agrees.
-
-- [ ] **Q14** Home is the owner's keeping: in no place, with its owner,
-      needing nobody's consent. *Holds up rule 3 in M1.*
+Nothing is waiting for a decision.
 
 ### Decided
 
@@ -72,6 +69,8 @@ Peter agrees.
 - [x] **D27** Whoever founds a world over the Earth owns its land and hands
       out plots; several such worlds can exist (was Q12, §6.5).
 - [x] **D28** The project is called swarmverse (was Q13).
+- [x] **D29** Home is the owner's keeping: in no place, with its owner,
+      needing nobody's consent (was Q14, §7.1).
 
 ### Done along the way
 
@@ -109,7 +108,7 @@ state (§9).
 - [ ] A thing with no owner of its own belongs to the owner of the place
       (§6.4).
 - [ ] Home as the owner's keeping, and removal that sends things home
-      (§7.1, Q14).
+      (§7.1, D29).
 - [ ] The removal that wins: nothing signed after it counts (§7, rule 5).
 - [ ] A test that the same events, arriving in any order, give the same
       root.
