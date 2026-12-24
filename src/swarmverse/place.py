@@ -107,9 +107,10 @@ class PlaceFounding:
             raise PlaceError("owner must be an entity's id: 64 lower-case hex digits")
         if self.owner == place_id:
             raise PlaceError("a place cannot own itself")
-        if self.frame not in AXES:
+        if not isinstance(self.frame, str) or self.frame not in AXES:
             raise PlaceError(f"frame must be one of {', '.join(sorted(AXES))}")
-        if not isinstance(self.roles, tuple) or any(role not in ROLES for role in self.roles):
+        if not isinstance(self.roles, tuple) or any(
+                not isinstance(role, str) or role not in ROLES for role in self.roles):
             raise PlaceError(f"roles must be a tuple of words from {', '.join(sorted(ROLES))}")
         if self.roles != tuple(sorted(set(self.roles))):
             raise PlaceError("roles must be sorted, each word once")

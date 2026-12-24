@@ -506,3 +506,66 @@ def test_the_state_does_not_depend_on_the_order_of_arrival() -> None:
         assert replay(HALL, shuffled + shuffled[:3]) == straight
     assert straight.inside == {BENCH_ID: SPOT_READ, B: None,
                                KETTLE_ID: (("east", "3m..7/2m"),)}
+
+
+# --- whatever a stranger publishes, the replay answers ----------------------------
+
+def _through_a_log(env):  # type: ignore[no-untyped-def]
+    """Through ucomm's record form and JSON text, as a log carries it."""
+    import json
+
+    from ucomm.store import envelope_to_record, record_to_envelope
+
+    return record_to_envelope(json.loads(json.dumps(envelope_to_record(env))))
+
+
+def test_a_malformed_place_record_is_refused_and_not_an_error() -> None:
+    import pytest
+
+    from swarmverse.place import PlaceError
+
+    for field, value in (("frame", []), ("frame", {}), ("frame", 7), ("roles", [["guest"]]),
+                         ("rules", [1]), ("registry", {}), ("owner", [])):
+        with pytest.raises(PlaceError):
+            PlaceFounding.from_json(dict(HALL.to_json(), **{field: value}))
+
+
+def test_one_event_of_a_strangers_cannot_stop_the_replay() -> None:
+    """Each of these once made the replay raise for every reader of the
+    hall. None needs a role, and the last two need no key at all."""
+    import json
+
+    from cast import MALLORY, MALLORY_ADDRESS, MALLORY_KEY
+    from ucomm.encoding import canonical_bytes
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import sign_envelope
+    from ucomm.store import record_to_envelope
+
+    from swarmverse.filing import file
+
+    scene = founded()
+    honest = scene.events(HALL)
+    root = file([replay(HALL, honest)]).root
+
+    def mallory_signs(**fields):  # type: ignore[no-untyped-def]
+        return _through_a_log(sign_envelope(Envelope(**{
+            "channel": HALL.channel_id(), "author": MALLORY_ADDRESS, "seq": 1,
+            "kind": EventKind.CONTROL, "refs": (),
+            "inline": events.encode(events.make(MALLORY)), **fields}), MALLORY_KEY))
+
+    odd_place = canonical_bytes({"op": "link", "entity": BENCH.entity_id(),
+                                 "to": dict(HALL.to_json(), frame=[])})
+    assert events.parse(odd_place) is None
+    strange = [mallory_signs(inline=odd_place), mallory_signs(refs=(["not", "a", "hash"],))]
+    for field in ({"payload": "\ud800"},
+                  {"media": {"mime": "x", "size": float("nan"), "codec": None}}):
+        strange.append(record_to_envelope(json.loads(json.dumps({
+            "channel": HALL.channel_id(), "author": ALICE_ADDRESS, "seq": 7, "kind": "control",
+            "refs": [], "media": None, "payload": None, "inline": None, "attention": None,
+            "sig": honest[0].sig, **field}))))
+    for env in strange:
+        state = replay(HALL, [*honest, env])
+        assert state.founded and file([state]).root == root
+    state = replay(HALL, [*honest, *strange])
+    assert [refusal.reason for refusal in state.refusals] == [
+        "not an event that this version of the rules knows"]

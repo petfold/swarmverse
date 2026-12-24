@@ -297,14 +297,29 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
 
 
 def _belongs(env: Envelope, channel: str) -> bool:
-    """Is `env` a signed event of this channel at all?"""
+    """Is `env` a signed event of this channel at all? It may come from a
+    stranger, and it may be anything: whatever its fields hold, the answer
+    is yes or no, and never an error."""
     return (
         env.channel == channel
         and env.kind is EventKind.CONTROL
+        and isinstance(env.author, str)
         and isinstance(env.seq, int) and not isinstance(env.seq, bool)
         and 1 <= env.seq <= MAX_SEQ
-        and bool(verify_envelope(env))
+        and isinstance(env.refs, tuple | list)
+        and all(isinstance(ref, str) for ref in env.refs)
+        and _signed(env)
     )
+
+
+def _signed(env: Envelope) -> bool:
+    """Does the signature of `env` verify? An envelope with a field that
+    has no bytes to sign, such as a number that JSON cannot carry, is not
+    signed: ucomm raises on it before it can say no."""
+    try:
+        return bool(verify_envelope(env))
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return False
 
 
 def _unbroken(events: list[Envelope]) -> tuple[set[str], dict[str, tuple[int, str]]]:

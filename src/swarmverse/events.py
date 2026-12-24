@@ -151,7 +151,7 @@ def parse(inline: object) -> Op | None:
                         parse_constant=_no_constant)
         _check(op)
         spelt_once = canonical_bytes(op) == inline
-    except (ValueError, RecursionError):
+    except (ValueError, TypeError, RecursionError):
         return None
     return op if spelt_once else None
 
