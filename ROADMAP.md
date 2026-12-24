@@ -11,8 +11,10 @@ Last updated 25 December 2026.
 
 - [ ] **M0: design.** Twenty-nine points decided, no question open. Some
       sections are still Claude's proposals, and DESIGN.md marks them.
-- [ ] **M1: one world in memory.** A first end-to-end check runs. No
-      decision holds it up.
+- [ ] **M1: one world in memory.** Built on 25 December 2026 and waiting
+      for Peter's review: the choices made in building it are proposals
+      (DESIGN.md §7.3 to §7.11). One box is open, a "place" profile in
+      ucomm, which lies in another repository.
 - [ ] **M2: on Swarm.** Not started. Waits for a postage batch that Peter
       names.
 - [ ] **M3: the Earth layer.** Not started.

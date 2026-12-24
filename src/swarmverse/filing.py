@@ -201,7 +201,7 @@ def file(states: Iterable[State]) -> Filed:
             foundings.setdefault(target.place_id, target.place)
             owners.setdefault(target.place_id, {None})
             terms.update(("door", f"to({node(target.place_id)})"))
-            meta[node(entity)] = {"to": target.to_json()}
+            meta[node(entity)] = {**meta.get(node(entity), {}), "to": target.to_json()}
             links[entity] = target
         land_owner = places[place].place.owner
         if (places[place].landbound(entity) and len(owners[entity]) == 1

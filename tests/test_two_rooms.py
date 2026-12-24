@@ -211,6 +211,20 @@ def test_a_removed_guests_door_goes_home_with_them() -> None:
     assert hatch.entity_id() not in state.inside
 
 
+def test_a_place_can_itself_be_a_door() -> None:
+    """Alice sets her kitchen down in the hall as a thing and says that it
+    leads to the kitchen. The store keeps both facts about it."""
+    scene = house()
+    scene.write(ALICE_KEY, HALL, events.make(KITCHEN.place, owner=A))
+    scene.write(ALICE_KEY, HALL, events.move(KITCHEN.place_id, at=SPOT))
+    scene.write(ALICE_KEY, HALL, events.link(KITCHEN.place_id, KITCHEN))
+    world = both(scene)
+    kept = world.dag.nodes[KITCHEN_NODE].metadata
+    assert kept["channel"] == KITCHEN.channel_id()
+    assert PlaceFounding.from_json(kept["to"]) == KITCHEN
+    assert world.names(f"to({KITCHEN_NODE})") == ["hall-door", "kitchen"]
+
+
 def test_the_world_of_two_rooms_has_one_root_in_any_order() -> None:
     scene = house()
     hall, kitchen = scene.replay(HALL), scene.replay(KITCHEN)

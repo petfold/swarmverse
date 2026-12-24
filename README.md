@@ -6,9 +6,11 @@ single party. The work is about the state of the world itself, that is,
 what exists, where it is and whose it is. 3D scenes and other displays are
 views of that state, and they come later.
 
-**Status: early.** The design is written down, and a first version that
-runs in memory is being built (M1 in the roadmap). Nothing is on Swarm yet.
-The project was called metaswarm until 24 December 2026.
+**Status: early.** The design is written down, and a first version runs
+on one machine, with nothing on a network (M1 in the roadmap): places,
+owners, roles, removal, doors, a command line for people and MCP tools for
+AI agents. Nothing is on Swarm yet. The project was called metaswarm until
+24 December 2026.
 
 ## The idea in brief
 

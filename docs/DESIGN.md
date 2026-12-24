@@ -1,8 +1,11 @@
 # swarmverse: design so far
 
 Status: draft of 25 December 2026. Claude wrote it from the design
-conversation with Peter of 24 and 25 December. Nothing is built yet. Until
-24 December 2026 the project was called "metaswarm" (D28).
+conversation with Peter of 24 and 25 December. The first version, which
+runs on one machine with nothing on a network, was built on 25 December
+(M1 in the roadmap); §7.3 to §7.11 describe it, and every choice made in
+building it is marked as proposed. Until 24 December 2026 the project was
+called "metaswarm" (D28).
 
 Each section says how firm it is:
 
@@ -749,6 +752,29 @@ follow a door from the store alone.
 The server only reads. An agent that wants to act holds a key and signs
 events, as a person does: the helper of §5.1 is such an agent. Tools for
 acting can follow; they would be the commands of §7.9 under other names.
+
+### 7.11 What the first version leaves out
+
+These are limits of what was built on 25 December 2026, not decisions.
+
+- **"Acts for" as a signed permission** (§5.1). A key signs for its own
+  entity and for what that entity owns, and for nothing else. So a company
+  is signed for by its owner alone, a club with no owner is signed for by
+  nobody, and only the key of a place's owner rules the place.
+- **Speech.** A visitor may speak (rule 2), and no event carries speech
+  yet. ucomm's own messages can carry it in the same channel.
+- **Giving and selling.** An entity keeps the owner it was made with (D16).
+- **A place inside a larger place.** A place can be brought into another
+  as a thing. The carrying through of `in`, from the bench to the room to
+  the house, is not built.
+- **The Earth's frame, claims and time** (§8). A place has no frame or a
+  local one.
+- **One log of an owner's own** that every place can read (§7.1). Each
+  place learns of an entity from its own channel.
+- **Recovery from a fork** (§7.7), and a way to end a place.
+- **Swarm.** The logs lie in memory or in a directory. Nothing is
+  uploaded, and no key is kept safely.
+- **Who may look.** Every place is public (§7.2).
 
 ## 8. The real world
 

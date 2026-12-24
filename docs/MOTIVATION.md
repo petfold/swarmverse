@@ -17,8 +17,8 @@ We build swarmverse so that a world can keep the promise with no such
 company behind it: a world that many people and programs share, and that no
 single party runs or can censor. A thing would stay where it was put until
 someone with the right to move it did so, for as long as somebody paid for
-its storage. So far swarmverse is a design. Nothing is built but four small
-check scripts.
+its storage. So far swarmverse is a design and a first version that runs
+on one machine. Nothing is on Swarm yet.
 
 ## The world is its state
 
@@ -179,10 +179,12 @@ Beside it stand a [roadmap](../ROADMAP.md) and four
 [check scripts](../checks), which run what the design claims about the
 [libraries](../README.md#what-it-stands-on) under it: ucomm for the signed
 logs, OntoDAG for the state and its hash, recordstore beneath both. The
-first version is meant to run in memory, with nothing on a network. Swarm
-comes next, then the Earth layer, then a page in a browser and a 3D view.
-The record also lists risks we have not settled, such as harm pinned to
-real places and data that vanishes without notice when its rent runs out.
+first version runs on one machine, with nothing on a network: two rooms
+with a door between them, their owner and her guests, a command line for
+people and tools for AI agents. Swarm comes next, then the Earth layer,
+then a page in a browser and a 3D view. The record also lists risks we
+have not settled, such as harm pinned to real places and data that
+vanishes without notice when its rent runs out.
 
 The test we set ourselves is small. Alice puts her bench in the café and
 comes back a year later. If the design holds, the bench is there, because
