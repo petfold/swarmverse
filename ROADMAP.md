@@ -17,7 +17,8 @@ Last updated 25 December 2026.
       ucomm, which lies in another repository.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
-- [ ] **M3: the Earth layer.** Not started.
+- [ ] **M3: the Earth layer.** The Earth's frame is built in memory. The
+      first Earth is Peter's to found.
 - [ ] **M4: in the browser.** Not started.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
@@ -156,6 +157,8 @@ waits for a batch that Peter names.
 
 The steps follow D27.
 
+- [x] The Earth's frame: a place whose positions are rectangles of latitude
+      and longitude, spelt by OntoDAG (§4.6). Built in memory.
 - [ ] The first Earth: a world over the Earth's frame, founded and owned by
       Peter (D27).
 - [ ] A plot handed out in it: a place of its holder's own, pinned to a

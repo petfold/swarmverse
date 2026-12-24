@@ -100,7 +100,7 @@ def test_only_the_one_spelling_is_read(respelt) -> None:  # type: ignore[no-unty
     b'{"at":{},"entity":"' + BENCH_ID.encode() + b'","op":"move"}',
     b'{"at":{"east":1},"entity":"' + BENCH_ID.encode() + b'","op":"move"}',
     b'{"at":[["east","1m..2m"]],"entity":"' + BENCH_ID.encode() + b'","op":"move"}',
-    b'{"at":{"east":"' + b"1" * 65 + b'"},"entity":"' + BENCH_ID.encode() + b'","op":"move"}',
+    b'{"at":{"east":"' + b"1" * 97 + b'"},"entity":"' + BENCH_ID.encode() + b'","op":"move"}',
     b'{"founding":{"maker":"x"},"op":"make","owner":null}',
     b'{"ask":"' + A_HASH.encode() + b'","op":"accept","role":"king"}',
     b"\xff\xfe",

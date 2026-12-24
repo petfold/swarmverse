@@ -44,11 +44,13 @@ ROLES: dict[str, frozenset[str]] = {
     STEWARD: frozenset({SPEAK, MOVE, ADMIT}),
 }
 
-# A place's frame (section 4.2): none, when the place only contains, or
-# local, with positions in lengths along east, north and up from a corner.
-# The Earth's frame comes with the Earth layer.
-NO_FRAME, LOCAL = "none", "local"
-AXES: dict[str, tuple[str, ...]] = {NO_FRAME: (), LOCAL: ("east", "north", "up")}
+# A place's frame (section 4.2): none, when the place only contains; local,
+# with positions in lengths along east, north and up from a corner; or the
+# Earth, with positions as rectangles of latitude and longitude, which
+# OntoDAG calls `geo`.
+NO_FRAME, LOCAL, EARTH = "none", "local", "earth"
+AXES: dict[str, tuple[str, ...]] = {
+    NO_FRAME: (), LOCAL: ("east", "north", "up"), EARTH: ("geo",)}
 
 # The version of the world's own rules: which events there are and when one
 # counts. A place names the version it was founded under, and keeps it.
@@ -56,6 +58,7 @@ RULES = 1
 
 _REGISTRY = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}")
 _RANGE = re.compile(r"[0-9A-Za-z./-]{1,64}")
+_RECTANGLE = re.compile(r"[0-9.,-]{1,96}")
 _FIELDS = ("place", "owner", "frame", "roles", "rules", "registry")
 
 # One position: for each axis that is given, an exact range in OntoDAG's
@@ -78,8 +81,8 @@ class PlaceFounding:
     """The founding record of one place.
 
     `place` is the place as an entity: its own founding record, which gives
-    its id. `owner` is the id of the entity that owns it. `frame` is "none"
-    or "local". `roles` lists the roles this place gives, sorted, from
+    its id. `owner` is the id of the entity that owns it. `frame` is "none",
+    "local" or "earth". `roles` lists the roles this place gives, sorted, from
     visitor, guest and steward. `rules` is the version of the world's rules
     the place follows, and `registry` the version of OntoDAG's registry the
     record was written for (section 4.3)."""
@@ -160,7 +163,8 @@ class PlaceFounding:
         """The position that `at` spells in this place's frame, or
         PositionError. `at` maps an axis to a range, such as
         {"east": "1m..2m", "north": "0m..1m"}; it may leave axes out, and it
-        may come from a stranger."""
+        may come from a stranger. In the Earth's frame the one axis is geo,
+        and its range is a rectangle: {"geo": "47.49..47.50,19.03..19.05"}."""
         if not self.axes:
             raise PositionError("this place has no frame, so nothing in it has a position")
         if not isinstance(at, dict) or not at:
@@ -212,6 +216,8 @@ def canonical_range(axis: str, value: object) -> str:
     PositionError. A position is a range and never a point: the width of the
     range is its precision (section 4.2). OntoDAG reads the range exactly;
     there are no floating-point numbers."""
+    if axis == "geo":
+        return rectangle(value)
     if not isinstance(value, str) or _RANGE.fullmatch(value) is None:
         raise PositionError(
             f"{axis}: a range is written with digits, letters, dots, slashes and "
@@ -229,3 +235,26 @@ def canonical_range(axis: str, value: object) -> str:
     if ".." not in inner:
         raise PositionError(f"{axis}: {value!r} is a point; a position is a range")
     return inner
+
+
+def rectangle(value: object) -> str:
+    """The rectangle on the Earth that `value` spells, as OntoDAG spells it:
+    south..north,west..east in decimal degrees. Or PositionError. A spot
+    written as latitude,longitude is read as the rectangle that its digits
+    cover, so 47.4979,19.0402 is about eleven metres from south to north:
+    here too the width is the precision. A rectangle may cross the 180th
+    meridian; then its west is the larger number."""
+    if not isinstance(value, str) or _RECTANGLE.fullmatch(value) is None:
+        raise PositionError(
+            "geo: a rectangle is written south..north,west..east in decimal "
+            "degrees, such as 47.49..47.50,19.03..19.05"
+        )
+    term = f"geo({value})"
+    dag = _ruler()
+    try:
+        spelt: str | None = dag.canonical(term) if dag.is_term(term) else None
+    except (ValueError, ArithmeticError) as exc:
+        raise PositionError(f"geo: {exc}") from exc
+    if spelt is None:
+        raise PositionError(f"geo: {value!r} is not a rectangle on the Earth")
+    return spelt[len("geo("):-1]

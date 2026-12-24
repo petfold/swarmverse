@@ -115,9 +115,9 @@ class Filed:
 
     def within(self, place: str, **ranges: str) -> list[str]:
         """The ids of the entities whose position in the frame of the place
-        with id `place` lies within `ranges`, such as east="0m..5m". A local
-        position needs its place (section 4.3), so this is the way to ask
-        for one."""
+        with id `place` lies within `ranges`, such as east="0m..5m", or
+        geo="47..48,19..20" in a world over the Earth. A local position
+        needs its place (section 4.3), so this is the way to ask for one."""
         frame = f"frame({self.nodes[place]})"
         return self.find(frame, *(f"{axis}({span})" for axis, span in sorted(ranges.items())))
 

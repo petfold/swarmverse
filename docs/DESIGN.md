@@ -129,8 +129,8 @@ A place has three relations. Only the first is required.
    joins.
 
 A place's frame is empty (the place only contains), local (metres from a
-corner of the room) or the Earth. A local frame can be pinned to the Earth;
-porthole's `world.json` already carries a geographic origin.
+corner of the room) or the Earth (§4.6). A local frame can be pinned to the
+Earth; porthole's `world.json` already carries a geographic origin.
 
 ### 4.3 What the world must add
 
@@ -166,6 +166,27 @@ later:
 - Formats for geometry, and physics.
 - For positions finer than about a metre: the reference frame and the date,
   because the ground moves. Australia drifts about 7 cm a year.
+
+### 4.6 The Earth's frame
+
+**Proposed.** Built on 25 December 2026 (`tests/test_earth.py`).
+
+A place's founding record names one of three frames: none, local or earth.
+In a place over the Earth a position is one rectangle of latitude and
+longitude, written south..north,west..east in decimal degrees:
+`geo=47.49..47.50,19.03..19.05`. OntoDAG spells it, so one rectangle has
+one spelling and nothing is rounded. A spot written as `47.4979,19.0402`
+is read as the rectangle that its digits cover, about eleven metres from
+south to north: here too the width is the precision. A rectangle may cross
+the 180th meridian.
+
+The store files the entity under `in(<place>)`, `frame(<place>)` and
+`geo(...)`. A question with a wider rectangle finds it, and one with a
+narrower rectangle does not. Several worlds can lie over the same ground
+(D27), so a question about one of them names it: `frame(<world>)` beside
+the rectangle.
+
+Height is left out. It would be one more axis, `up`, as in a room.
 
 ## 5. Entities
 

@@ -25,7 +25,7 @@ from ucomm.log import merge_causal
 
 from . import events as ev
 from .entity import VERBS, Founding
-from .place import AXES, ROLES, Position
+from .place import AXES, EARTH, ROLES, Position
 from .world import Refused, World, WorldError
 
 Command = Callable[[World, argparse.Namespace], str | None]
@@ -153,8 +153,10 @@ def _look(world: World, args: argparse.Namespace) -> str:
     founding = world.place(args.place)
     state = world.state(args.place)
     axes = ", ".join(founding.axes)
-    lines = [f"{args.place}: a place of {world.name_of(founding.owner)}'s, "
-             + (f"measured along {axes}" if axes else "with no frame")]
+    frame = ("over the Earth, in rectangles of latitude and longitude"
+             if founding.frame == EARTH
+             else f"measured along {axes}" if axes else "with no frame")
+    lines = [f"{args.place}: a place of {world.name_of(founding.owner)}'s, {frame}"]
     if not state.founded:
         return "\n".join([*lines, "not founded: its owner has not signed for it"])
     lines.append(f"root {world.filed(args.place).root}")
@@ -276,11 +278,12 @@ def _who(args: argparse.Namespace) -> str:
 
 
 def _at(text: str | None) -> dict[str, str] | None:
-    """`east=1m..2m,north=0m..1m` as a position."""
+    """`east=1m..2m,north=0m..1m` as a position. A rectangle on the Earth
+    holds a comma of its own: `geo=47.49..47.50,19.03..19.05`."""
     if not text:
         return None
     at: dict[str, str] = {}
-    for part in text.split(","):
+    for part in re.split(r",(?=[a-z]+=)", text):
         axis, eq, span = part.partition("=")
         if not eq or not axis or not span or axis in at:
             raise WorldError(f"a position reads like east=1m..2m,north=0m..1m, not {text!r}")
@@ -386,7 +389,8 @@ def _parser() -> argparse.ArgumentParser:
     sub = add("place", _place, "found a place")
     sub.add_argument("name")
     sub.add_argument("--frame", choices=sorted(AXES), default="local",
-                     help="local: positions in lengths along east, north and up (default)")
+                     help="local: positions in lengths along east, north and up (default). "
+                          "earth: positions as rectangles of latitude and longitude")
     sub = add("put", _put, "bring an entity into a place, or move it there")
     sub.add_argument("entity")
     sub.add_argument("place")

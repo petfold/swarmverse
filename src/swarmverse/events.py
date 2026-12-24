@@ -209,7 +209,7 @@ def _check_at(kind: str, value: object) -> None:
     for axis, text in value.items():
         if not isinstance(axis, str) or not isinstance(text, str):
             raise EventError(f"{kind}: at maps the name of an axis to a range")
-        if not 1 <= len(axis) <= 16 or not 1 <= len(text) <= 64:
+        if not 1 <= len(axis) <= 16 or not 1 <= len(text) <= 96:
             raise EventError(f"{kind}: an axis or a range in at is too long or empty")
 
 
