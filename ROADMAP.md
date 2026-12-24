@@ -114,8 +114,8 @@ state (§9).
       most one owner, and only what may own owns (§4.3, §5.6, §6.3, §7.5).
       Where places that are read together disagree about an entity, neither
       claim is filed and the clash is listed.
-- [ ] A thing with no owner of its own belongs to the owner of the place
-      (§6.4).
+- [x] A thing with no owner of its own belongs to the owner of the place
+      (§6.4, §7.5).
 - [ ] Home as the owner's keeping, and removal that sends things home
       (§7.1, D29).
 - [ ] The removal that wins: nothing signed after it counts (§7, rule 5).

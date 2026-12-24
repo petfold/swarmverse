@@ -551,7 +551,18 @@ The rules as built:
   second place without leaving the first, or by stating two owners. The
   reader then files neither claim and lists the clash, so the store never
   shows a thing in two places or with two owners. The places have no
-  common order of events that could say which claim came last.
+  common order of events that could say which claim came last. The same
+  holds for a place that its maker founded twice, with two founding
+  records: a reader of both files neither.
+- **A thing with no owner of its own** (§6.4) is one that does not act, may
+  not own and names no owner: the rock. Only the owner of the place can
+  make one, and it lies in the place from its making, because it has no
+  owner whose keeping could be its home. The owner of the place moves it,
+  and it is filed as that owner's. It does not leave. Nobody else can put
+  such a thing on the land, because that would make the land's owner the
+  owner of a thing without a signature. A club is not such a thing: it may
+  own, so it is nobody's. Until officers can sign for it (§5.1), a club is
+  known and does nothing.
 
 Then the reader files the present facts in a fresh OntoDAG store:
 

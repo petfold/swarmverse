@@ -80,10 +80,30 @@ class State:
         owner = self.known.get(self.place.owner)
         return owner.founding.key if owner is not None else None
 
+    def landbound(self, entity: str) -> bool:
+        """Is `entity` a thing with no owner of its own: one that does not
+        act, may not own and names no owner? Such a thing belongs to the
+        owner of the place it lies in (section 6.4)."""
+        known = self.known.get(entity)
+        return (known is not None and known.owner is None
+                and not known.founding.acts and not known.founding.may_own)
+
+    def owner_of(self, entity: str) -> str | None:
+        """The id of the owner of `entity` as this place sees it: the owner
+        it was made with, or the owner of the place for a thing with no
+        owner of its own. None for an entity that has no owner."""
+        if self.landbound(entity):
+            return self.place.owner
+        known = self.known.get(entity)
+        return known.owner if known is not None else None
+
     def acts_for(self, address: str, entity: str) -> bool:
         """May `address` sign for `entity`? It may if it is the entity's own
         key, or the key of its owner, or of its owner's owner, and so on
-        (sections 5.1 and 6.1)."""
+        (sections 5.1 and 6.1). For a thing with no owner of its own, the
+        key of the place's owner signs (section 6.4)."""
+        if self.landbound(entity):
+            return address == self.owner_key
         seen: set[str] = set()
         current: str | None = entity
         while current is not None and current not in seen:
@@ -205,6 +225,14 @@ def _make(state: State, env: Envelope, op: Op) -> str | None:
             return "the owner of a place must act by itself, for now"
         state.founded = True
     state.known[entity] = Entity(founding, owner)
+    if state.landbound(entity):
+        # It has no owner whose keeping could be its home, so it cannot be
+        # made known and stay outside: it lies in the place from the start,
+        # and only the owner of the place can put it there.
+        if not state.founded or env.author != state.owner_key:
+            del state.known[entity]
+            return "a thing with no owner of its own is made by the owner of the place"
+        state.inside[entity] = None
     return None
 
 
@@ -289,6 +317,8 @@ def _leave(state: State, env: Envelope, op: Op) -> str | None:
         return "this entity is not in the place"
     if not state.acts_for(env.author, entity):
         return "the author does not act for this entity"
+    if state.landbound(entity):
+        return "a thing with no owner of its own has no home to go to"
     del state.inside[entity]
     return None
 

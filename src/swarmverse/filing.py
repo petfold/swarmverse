@@ -39,6 +39,7 @@ from .replay import State
 
 TWO_PLACES = "in two places at once"
 TWO_OWNERS = "two owners"
+TWO_FOUNDINGS = "two founding records for one place"
 
 # What every store declares before any fact, so that equal facts give equal
 # roots: the two relations beside OntoDAG's own `in`, the axes of a local
@@ -58,9 +59,10 @@ DECLARATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
 @dataclass(frozen=True)
 class Clash:
     """Places that were filed together disagree about `entity`. `what` says
-    how, and `between` holds the ids they name: the places for an entity in
-    two places at once, the owners for an entity with two owners (an empty
-    string stands for "no owner")."""
+    how, and `between` holds what they name: the ids of the places for an
+    entity in two places at once, the ids of the owners for an entity with
+    two owners (an empty string stands for "no owner"), and the channels
+    for a place with two founding records."""
 
     what: str
     entity: str
@@ -101,23 +103,38 @@ class Filed:
 
 
 def file(states: Iterable[State]) -> Filed:
-    """File the present facts of `states` in a fresh store in memory."""
-    founded = [state for state in states if state.founded]   # the others nobody signed for
+    """File the present facts of `states` in a fresh store in memory. Each
+    state is one place, given once; a place that nobody founded files
+    nothing."""
+    by_channel: dict[str, State] = {}
+    for state in states:
+        if state.place.channel_id() in by_channel:
+            raise ValueError("the same place is given twice")
+        if state.founded:
+            by_channel[state.place.channel_id()] = state
+    channels: dict[str, list[str]] = {}
+    for channel, state in by_channel.items():
+        channels.setdefault(state.place.place_id, []).append(channel)
+    # A place with two founding records in force has two histories and no
+    # order between them. Neither is filed.
+    clashes = [Clash(TWO_FOUNDINGS, place, tuple(sorted(claimed)))
+               for place, claimed in channels.items() if len(claimed) > 1]
+    places = {place: by_channel[claimed[0]]
+              for place, claimed in channels.items() if len(claimed) == 1}
+
     foundings: dict[str, Founding] = {}
     owners: dict[str, set[str | None]] = {}
-    for state in founded:
+    where: dict[str, list[tuple[str, Position | None]]] = {}
+    for place, state in places.items():
         for entity, known in state.known.items():
             foundings[entity] = known.founding
             owners.setdefault(entity, set()).add(known.owner)
-    where: dict[str, list[tuple[str, Position | None]]] = {}
-    for state in founded:
         for entity, position in state.inside.items():
-            where.setdefault(entity, []).append((state.place.place_id, position))
-
-    clashes = [Clash(TWO_OWNERS, entity, tuple(sorted(owner or "" for owner in named)))
-               for entity, named in owners.items() if len(named) > 1]
-    clashes += [Clash(TWO_PLACES, entity, tuple(sorted(place for place, _ in places)))
-                for entity, places in where.items() if len(places) > 1]
+            where.setdefault(entity, []).append((place, position))
+    clashes += [Clash(TWO_OWNERS, entity, tuple(sorted(owner or "" for owner in named)))
+                for entity, named in owners.items() if len(named) > 1]
+    clashes += [Clash(TWO_PLACES, entity, tuple(sorted(place for place, _ in found)))
+                for entity, found in where.items() if len(found) > 1]
 
     facts: dict[str, set[str]] = {}
     nodes: dict[str, str] = {}
@@ -137,24 +154,28 @@ def file(states: Iterable[State]) -> Filed:
         return name
 
     meta: dict[str, dict[str, Any]] = {}
-    for state in founded:
-        here = node(state.place.place_id)
+    for place, state in places.items():
+        here = node(place)
         facts[here].add("place")
         meta[here] = {"channel": state.place.channel_id(), "frame": state.place.frame,
                       "roles": list(state.place.roles), "rules": state.place.rules,
                       "registry": state.place.registry}
         for entity, role in state.roles.items():
             facts[node(entity)].add(f"{role}({here})")
-    for entity, places in where.items():
-        if len(places) > 1:
+    for entity, found in where.items():
+        if len(found) > 1:
             node(entity)                        # filed, and in neither place
             continue
-        ((place, position),) = places
+        ((place, position),) = found
         terms, here = facts[node(entity)], node(place)
         terms.add(f"in({here})")
         if position is not None:
             terms.add(f"frame({here})")
             terms.update(f"{axis}({span})" for axis, span in position)
+        if places[place].landbound(entity) and len(owners[entity]) == 1:
+            # A thing with no owner of its own belongs to the owner of the
+            # place it lies in (section 6.4).
+            terms.add(f"of({node(places[place].place.owner)})")
 
     dag = EagerOntoDAG(RecordStore(MemoryBytesStore()))
     prelude.apply(dag)
