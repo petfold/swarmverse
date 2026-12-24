@@ -22,7 +22,16 @@ from ucomm.signing import verify_envelope
 from . import events as ev
 from .entity import ADMIT, MOVE, Founding
 from .events import MAX_SEQ, Op
-from .place import ROLES, PlaceError, PlaceFounding, Position, PositionError
+from .place import (
+    EARTH,
+    ROLES,
+    PlaceError,
+    PlaceFounding,
+    Position,
+    PositionError,
+    has_area,
+    share_ground,
+)
 
 # Why an author's log counts no further.
 MISSING = "an earlier event of this author has not been read, so this one waits"
@@ -34,10 +43,12 @@ NO_REQUEST = "no such request is waiting"
 @dataclass(frozen=True)
 class Entity:
     """An entity as a place knows it: its founding record, and the id of its
-    owner, or None if it has no owner of its own."""
+    owner, or None if it has no owner of its own. `place` is its founding
+    record as a place, if its maker said that it is one."""
 
     founding: Founding
     owner: str | None
+    place: PlaceFounding | None = None
 
 
 @dataclass(frozen=True)
@@ -448,6 +459,14 @@ def _make(state: State, env: Envelope, op: Op) -> str | None:
         if state.known[entity].owner != owner:
             return "an entity keeps the owner it was made with"
         return "this entity is known here already"
+    record = ev.as_place(op)
+    if record is not None:
+        if record.place != founding:
+            return "the place's founding record is of another entity"
+        if record.owner != owner:
+            return "the place's founding record names another owner"
+        if entity == state.place.place_id and record != state.place:
+            return "this place was founded under another record"
     if owner is not None:
         if owner not in state.known:
             return "the owner named is not known here"
@@ -461,7 +480,7 @@ def _make(state: State, env: Envelope, op: Op) -> str | None:
         if not state.known[owner].founding.acts:
             return "the owner of a place must act by itself, for now"
         state.founded = True
-    state.known[entity] = Entity(founding, owner)
+    state.known[entity] = Entity(founding, owner, record)
     if state.landbound(entity):
         # It has no owner whose keeping could be its home, so it cannot be
         # made known and stay outside: it lies in the place from the start,
@@ -510,11 +529,36 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
             return refused
     elif role is not None:
         return "a thing takes no role"
+    taken = _taken(state, asked.entity, asked.at)
+    if taken is not None:
+        return taken
     del state.asks[op["ask"]]
     state.inside[asked.entity] = asked.at
     if role is not None:
         state.roles[asked.entity] = role
         state.out.discard(founding.key or "")
+    return None
+
+
+NO_AREA = "a place needs ground: this rectangle has no area"
+TAKEN = "this ground is taken: another place stands on part of it"
+
+
+def _taken(state: State, entity: str, at: Position | None) -> str | None:
+    """Why the place `entity` cannot stand at `at`, or None if it can.
+
+    In a world over the Earth no two places share ground (decision D27):
+    of two that would, the one that comes first in the channel's order
+    stands. Things may lie anywhere, on a plot or across two."""
+    if state.place.frame != EARTH or not at or state.known[entity].place is None:
+        return None
+    mine = at[0][1]
+    if not has_area(mine):
+        return NO_AREA
+    for other, position in state.inside.items():
+        if (other != entity and position and state.known[other].place is not None
+                and share_ground(mine, position[0][1])):
+            return TAKEN
     return None
 
 
@@ -545,6 +589,9 @@ def _move(state: State, env: Envelope, op: Op) -> str | None:
         at = _position(state, op["at"])
     except PositionError as exc:
         return str(exc)
+    taken = _taken(state, entity, at)
+    if taken is not None:
+        return taken
     state.inside[entity] = at
     _forget_asks(state, entity)
     return None

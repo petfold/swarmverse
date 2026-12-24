@@ -17,8 +17,8 @@ Last updated 25 December 2026.
       ucomm, which lies in another repository.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
-- [ ] **M3: the Earth layer.** The Earth's frame is built in memory. The
-      first Earth is Peter's to found.
+- [ ] **M3: the Earth layer.** The Earth's frame and plots are built in
+      memory. The first Earth is Peter's to found.
 - [ ] **M4: in the browser.** Not started.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
@@ -161,8 +161,10 @@ The steps follow D27.
       and longitude, spelt by OntoDAG (§4.6). Built in memory.
 - [ ] The first Earth: a world over the Earth's frame, founded and owned by
       Peter (D27).
-- [ ] A plot handed out in it: a place of its holder's own, pinned to a
-      rectangle, which no other plot overlaps (D27).
+- [x] Plots: a place set down in a world over the Earth, pinned to a
+      rectangle. The replay refuses a place on ground where another place
+      stands (§6.5). Built in memory, in an invented world.
+- [ ] A plot handed out in the first Earth (D27).
 - [ ] The rule that turns one of worldwatch's H3 cells into a rectangle
       (§4.5).
 - [ ] worldwatch writes observations as signed, dated claims filed under

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from fractions import Fraction
 from functools import cache
 from typing import Any
 
@@ -258,3 +259,32 @@ def rectangle(value: object) -> str:
     if spelt is None:
         raise PositionError(f"geo: {value!r} is not a rectangle on the Earth")
     return spelt[len("geo("):-1]
+
+
+def _ground(span: str) -> tuple[Fraction, Fraction, list[tuple[Fraction, Fraction]]]:
+    """South, north, and the stretches of longitude of a rectangle in
+    OntoDAG's spelling: one stretch, or two if it crosses the 180th
+    meridian."""
+    latitudes, longitudes = span.split(",")
+    south, north = (Fraction(number) for number in latitudes.split(".."))
+    west, east = (Fraction(number) for number in longitudes.split(".."))
+    if west <= east:
+        return south, north, [(west, east)]
+    return south, north, [(west, Fraction(180)), (Fraction(-180), east)]
+
+
+def has_area(span: str) -> bool:
+    """Does the rectangle `span`, in OntoDAG's spelling, cover any ground?"""
+    south, north, stretches = _ground(span)
+    return south < north and any(west < east for west, east in stretches)
+
+
+def share_ground(one: str, other: str) -> bool:
+    """Do two rectangles, in OntoDAG's spelling, share ground? Neighbours
+    that meet along an edge or at a corner do not."""
+    south, north, stretches = _ground(one)
+    south2, north2, stretches2 = _ground(other)
+    if max(south, south2) >= min(north, north2):
+        return False
+    return any(max(west, west2) < min(east, east2)
+               for west, east in stretches for west2, east2 in stretches2)

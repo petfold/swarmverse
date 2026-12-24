@@ -368,6 +368,38 @@ the world's owner puts the hand-outs in order, so no chain is needed. The
 owner of a world can later be a contract, or a group that everyone agrees
 on (§15).
 
+**Plots as built.** Proposed; built on 25 December 2026
+(`tests/test_plots.py`). The world in the tests is invented: the first
+Earth is Peter's to found.
+
+- **A place says that it is one.** When the holder makes the plot known in
+  the world, the `make` event carries the plot's founding record as a
+  place. The world's store then files the plot as a place and keeps its
+  channel, so a reader can go from the world into the plot. A place
+  brought in without its record is a thing there.
+- **Handing out is the consent of rule 1.** The holder asks for a
+  rectangle, and the world's owner accepts. Nothing new is needed.
+- **The replay keeps plots apart.** In a world over the Earth, a place is
+  not let onto ground where another place stands, whoever signs for it. Of
+  two that would share ground, the one that comes first in the channel's
+  order stands, and that order is the same for every reader. So no reader
+  has to trust the owner's care. Neighbours that meet along an edge share
+  no ground. Things may lie anywhere, on a plot or across two.
+- **A plot needs ground.** A rectangle with no area is refused for a
+  place.
+- **Removal frees the ground.** The world's owner can send a plot out
+  (rule 3). The plot is its holder's and goes on in its own channel; its
+  ground in that world is free again.
+- **What is in a plot is in the world.** A reader who replays the world
+  and the plot together finds the kettle in Bob's plot by asking for what
+  is in the world, because `in` carries through.
+
+Two things are left open. A holder who is also a guest of the world may
+move the plot onto any free ground, since a guest moves her own things: a
+world that wants every move approved gives its holders the visitor's role.
+And the rule holds only in a world over the Earth; rooms in a house
+measured in metres are not kept apart.
+
 ### 6.6 How far the comparison with NFTs goes
 
 An entity is like an NFT in three ways: a unique identity, one owner, and
@@ -497,7 +529,7 @@ is a small JSON object:
 
 | Event | What it says | Whose signature makes it count |
 |---|---|---|
-| make | Here is an entity: its founding record, and its owner if it has one. | The maker's |
+| make | Here is an entity: its founding record, and its owner if it has one. If it is a place, its founding record as a place (§6.5). | The maker's |
 | ask | Let this entity into the place, at this position if one is given. | Whoever acts for the entity |
 | accept | Yes to that request. An entity that acts comes in with a role. | The owner's, or a steward's |
 | move | This entity is now here, or at this position. | Whoever acts for the entity, within their role |
@@ -786,11 +818,11 @@ These are limits of what was built on 25 December 2026, not decisions.
 - **Speech.** A visitor may speak (rule 2), and no event carries speech
   yet. ucomm's own messages can carry it in the same channel.
 - **Giving and selling.** An entity keeps the owner it was made with (D16).
-- **A place inside a larger place.** A place can be brought into another
-  as a thing. The carrying through of `in`, from the bench to the room to
-  the house, is not built.
-- **The Earth's frame, claims and time** (§8). A place has no frame or a
-  local one.
+- **A place that lies in several larger places** (§4.2). A place can stand
+  in one larger place as a place (§6.5). A square that lies in a district
+  and in a parish at once would show as a clash.
+- **Claims and time** (§8): observations, descriptions and twins. The
+  Earth's frame is built (§4.6), and nothing is yet pinned to a date.
 - **One log of an owner's own** that every place can read (§7.1). Each
   place learns of an entity from its own channel.
 - **Recovery from a fork** (§7.7), and a way to end a place.

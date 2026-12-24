@@ -167,6 +167,8 @@ def _look(world: World, args: argparse.Namespace) -> str:
     def what(entity: str) -> str:
         owner = state.owner_of(entity)
         parts = [f"{world.name_of(owner)}'s"] if owner is not None else []
+        if state.known[entity].place is not None:
+            parts.append("a place")
         if state.known[entity].founding.acts:
             parts.append(state.roles.get(entity, "the owner" if entity == founding.owner
                                          else "no role"))

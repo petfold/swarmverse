@@ -194,9 +194,10 @@ class World:
         owner = self.owner(name)
         if owner is not None:
             self.know(place, self.name_of(owner))
+        record = self.place(name) if name in self.names("places") else None
         for holder in self.names("keys"):
             if address_of(self.signer(holder)) == founding.maker:
-                self.act(holder, place, ev.make(founding, owner=owner))
+                self.act(holder, place, ev.make(founding, owner=owner, place=record))
                 return
         raise WorldError(f"only its maker can make {name} known in {place}, "
                          f"and this home does not hold the maker's key")

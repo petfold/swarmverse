@@ -140,12 +140,22 @@ def file(states: Iterable[State]) -> Filed:
     channels: dict[str, list[str]] = {}
     for channel, state in by_channel.items():
         channels.setdefault(state.place.place_id, []).append(channel)
+    # A place can also be known as a place inside another: a plot in a
+    # world, a room in a house. Its maker gave its founding record there.
+    plots: dict[str, PlaceFounding] = {}
+    for state in by_channel.values():
+        for entity, known in state.known.items():
+            if known.place is not None:
+                plots[entity] = known.place
+                if known.place.channel_id() not in channels.setdefault(entity, []):
+                    channels[entity].append(known.place.channel_id())
     # A place with two founding records in force has two histories and no
     # order between them. Neither is filed.
     clashes = [Clash(TWO_FOUNDINGS, place, tuple(sorted(claimed)))
                for place, claimed in channels.items() if len(claimed) > 1]
     places = {place: by_channel[claimed[0]]
-              for place, claimed in channels.items() if len(claimed) == 1}
+              for place, claimed in channels.items()
+              if len(claimed) == 1 and claimed[0] in by_channel}
 
     # What was destroyed in one place is no more in any (rule 3). A place
     # that was destroyed holds nothing.
@@ -226,6 +236,17 @@ def file(states: Iterable[State]) -> Filed:
             # A thing with no owner of its own belongs to the owner of the
             # place it lies in (section 6.4).
             terms.add(f"of({node(land_owner)})")
+
+    # A place that another place knows as a place, and that this reader has
+    # not replayed: the store says that it is a place and keeps its record,
+    # so that a reader can find its channel.
+    for entity, name in nodes.items():
+        if entity in plots and entity not in places and len(channels[entity]) == 1:
+            plot = plots[entity]
+            facts[name].add("place")
+            meta[name] = {**meta.get(name, {}), "channel": plot.channel_id(),
+                          "frame": plot.frame, "roles": list(plot.roles),
+                          "rules": plot.rules, "registry": plot.registry}
 
     # A log that could not be read counts as unknown, never as empty (D17).
     # So the store says which logs were not read to the end and which

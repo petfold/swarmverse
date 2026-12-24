@@ -3,7 +3,8 @@
 An event is one signed ucomm envelope in the place's channel. What it says
 is a small JSON object, carried inline:
 
-    make      here is an entity, and this is its owner (or it has none)
+    make      here is an entity, and this is its owner (or it has none);
+              if it is a place, this is its founding record
     ask       let this entity into the place
     accept    yes to that request, with a role if the entity acts
     move      this entity is now here, or at this position
@@ -33,7 +34,7 @@ REMOVE, GIVE, WITHDRAW, DESTROY, LINK = "remove", "give", "withdraw", "destroy",
 
 # The fields of each kind of event, beside "op".
 FIELDS: dict[str, tuple[str, ...]] = {
-    MAKE: ("founding", "owner"),
+    MAKE: ("founding", "owner", "place"),
     ASK: ("entity", "at"),
     ACCEPT: ("ask", "role"),
     MOVE: ("entity", "at"),
@@ -56,10 +57,14 @@ class EventError(ValueError):
 Op = dict[str, Any]
 
 
-def make(founding: Founding, owner: str | None = None) -> Op:
+def make(founding: Founding, owner: str | None = None,
+         place: PlaceFounding | None = None) -> Op:
     """Here is an entity. `owner` is the id of its owner, or None if it has
-    none. Only the maker's signature makes it count."""
-    return _checked({"op": MAKE, "founding": founding.to_json(), "owner": owner})
+    none. Only the maker's signature makes it count. If the entity is a
+    place, `place` is its founding record: with it the place can stand in a
+    larger place as a place, and a reader can find its channel."""
+    return _checked({"op": MAKE, "founding": founding.to_json(), "owner": owner,
+                     "place": None if place is None else place.to_json()})
 
 
 def ask(entity: str, at: dict[str, str] | None = None) -> Op:
@@ -118,6 +123,12 @@ def link(entity: str, to: PlaceFounding | None) -> Op:
 def place_of(op: Op) -> PlaceFounding | None:
     """The founding record of the place that a `link` event leads to."""
     return None if op["to"] is None else PlaceFounding.from_json(op["to"])
+
+
+def as_place(op: Op) -> PlaceFounding | None:
+    """The founding record of the place that a `make` event says the entity
+    is, or None if it says nothing of the kind."""
+    return None if op["place"] is None else PlaceFounding.from_json(op["place"])
 
 
 def encode(op: Op) -> bytes:
@@ -245,4 +256,5 @@ _CHECKS = {
     "role": _check_role,
     "last": _check_last,
     "to": _check_to,
+    "place": _check_to,
 }

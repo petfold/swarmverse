@@ -5,7 +5,7 @@ Positions are rectangles of latitude and longitude, which OntoDAG calls
 Earth of decision D27 is Peter's to found."""
 
 import pytest
-from cast import ALICE, ALICE_ADDRESS, ALICE_KEY, BENCH, HALL, founded
+from cast import ALICE, ALICE_ADDRESS, ALICE_KEY, BENCH, HALL, LAMP, founded
 
 from swarmverse import events
 from swarmverse.cli import main
@@ -14,7 +14,6 @@ from swarmverse.filing import file
 from swarmverse.place import EARTH, PlaceFounding, PositionError, rectangle
 
 A = ALICE.entity_id()
-LAMP = Founding(maker=ALICE_ADDRESS, name="lamp")
 BENCH_ID, LAMP_ID = BENCH.entity_id(), LAMP.entity_id()
 GLOBE = PlaceFounding(place=Founding(maker=ALICE_ADDRESS, name="globe"), owner=A, frame=EARTH)
 GLOBE_NODE = GLOBE.place.node()
