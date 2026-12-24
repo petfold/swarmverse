@@ -1,0 +1,353 @@
+"""Replay: from the events of a place to its present facts (docs/DESIGN.md,
+sections 7.5 and 9).
+
+A reader collects the signed events of a place from the logs of its
+authors. `replay` checks them, puts them into the channel's one order, and
+applies them one by one under the rules of the place. What comes out is the
+place as it stands: which entities are known, which are inside and where,
+who holds which role, and which events did not count and why.
+
+The result depends only on the set of events, never on the order in which
+the reader collected them."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+
+from ucomm.envelope import Envelope, EventKind
+from ucomm.log import merge_causal
+from ucomm.signing import verify_envelope
+
+from . import events as ev
+from .entity import ADMIT, MOVE, Founding
+from .events import MAX_SEQ, Op
+from .place import ROLES, PlaceError, PlaceFounding, Position, PositionError
+
+
+@dataclass(frozen=True)
+class Entity:
+    """An entity as a place knows it: its founding record, and the id of its
+    owner, or None if it has no owner of its own."""
+
+    founding: Founding
+    owner: str | None
+
+
+@dataclass(frozen=True)
+class Ask:
+    """A request to enter that nobody has answered yet."""
+
+    entity: str
+    at: Position | None
+    author: str
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """An event that did not count, and why."""
+
+    event: str
+    author: str
+    seq: int
+    op: str | None
+    reason: str
+
+
+@dataclass
+class State:
+    """One place as it stands after its events.
+
+    `known` holds every entity that was made known here and not destroyed.
+    `inside` maps the id of each entity in the place to its position, or to
+    None if it has none. `roles` maps the id of an entity to the role it
+    holds. `asks` holds the requests to enter that wait for an answer, by
+    the hash of the asking event."""
+
+    place: PlaceFounding
+    founded: bool = False
+    known: dict[str, Entity] = field(default_factory=dict)
+    inside: dict[str, Position | None] = field(default_factory=dict)
+    roles: dict[str, str] = field(default_factory=dict)
+    asks: dict[str, Ask] = field(default_factory=dict)
+    refusals: list[Refusal] = field(default_factory=list)
+    counted: list[str] = field(default_factory=list)
+
+    @property
+    def owner_key(self) -> str | None:
+        """The address whose signature rules the place: the key of its owner.
+        None until the owner has been made known."""
+        owner = self.known.get(self.place.owner)
+        return owner.founding.key if owner is not None else None
+
+    def acts_for(self, address: str, entity: str) -> bool:
+        """May `address` sign for `entity`? It may if it is the entity's own
+        key, or the key of its owner, or of its owner's owner, and so on
+        (sections 5.1 and 6.1)."""
+        seen: set[str] = set()
+        current: str | None = entity
+        while current is not None and current not in seen:
+            seen.add(current)
+            known = self.known.get(current)
+            if known is None:
+                return False
+            if known.founding.key == address:
+                return True
+            current = known.owner
+        return False
+
+    def may(self, address: str, verb: str) -> bool:
+        """May `address` do `verb` in this place? The owner's key may do
+        everything. Another key may do what the role of its entity lists, as
+        far as that entity can do it at all (rule 2)."""
+        if address == self.owner_key:
+            return True
+        for entity, role in self.roles.items():
+            founding = self.known[entity].founding
+            if founding.key == address and verb in ROLES[role] and verb in founding.can:
+                return True
+        return False
+
+
+def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
+    """The state of `place` after `events`.
+
+    Events of other channels, and events whose signature does not verify,
+    are left out as if they had not been collected. Every other event either
+    counts or is listed in the state's refusals with the reason."""
+    place.validate()
+    if not place.readable():
+        raise PlaceError(
+            f"the place follows rules {place.rules} and was written for registry "
+            f"{place.registry}; this reader cannot replay it"
+        )
+    channel = place.channel_id()
+    mine = [env for env in events if _belongs(env, channel)]
+    ordered: list[Envelope] = merge_causal(mine)
+    unbroken = _unbroken(ordered)
+    state = State(place=place)
+    for env in ordered:
+        op = ev.parse(env.inline)
+        kind = op["op"] if op is not None else None
+        if env.event_hash() not in unbroken:
+            reason: str | None = "the author's log is broken at or before this event"
+        elif op is None:
+            reason = "not an event that this version of the rules knows"
+        else:
+            reason = _HANDLERS[op["op"]](state, env, op)
+        if reason is None:
+            state.counted.append(env.event_hash())
+        else:
+            state.refusals.append(Refusal(env.event_hash(), env.author, env.seq, kind, reason))
+    return state
+
+
+def _belongs(env: Envelope, channel: str) -> bool:
+    """Is `env` a signed event of this channel at all?"""
+    return (
+        env.channel == channel
+        and env.kind is EventKind.CONTROL
+        and isinstance(env.seq, int) and not isinstance(env.seq, bool)
+        and 1 <= env.seq <= MAX_SEQ
+        and bool(verify_envelope(env))
+    )
+
+
+def _unbroken(events: list[Envelope]) -> set[str]:
+    """The hashes of the events that stand in an unbroken log.
+
+    An author's log counts from its first event for as long as each event
+    follows the one before: numbered one higher, pointing at it, and with no
+    second event of the same number. From the first break on, nothing of
+    that author counts. A fork therefore helps nobody: whoever signs two
+    events with one number loses both and all that follow."""
+    by_author: dict[str, dict[int, list[Envelope]]] = {}
+    for env in events:
+        by_author.setdefault(env.author, {}).setdefault(env.seq, []).append(env)
+    unbroken: set[str] = set()
+    for log in by_author.values():
+        previous: str | None = None
+        seq = 1
+        while len(log.get(seq, [])) == 1:
+            env = log[seq][0]
+            if previous is not None and previous not in env.refs:
+                break
+            previous = env.event_hash()
+            unbroken.add(previous)
+            seq += 1
+    return unbroken
+
+
+def _position(state: State, at: object) -> Position | None:
+    return None if at is None else state.place.position(at)
+
+
+def _make(state: State, env: Envelope, op: Op) -> str | None:
+    founding = ev.founding_of(op)
+    entity, owner = founding.entity_id(), op["owner"]
+    if founding.maker != env.author:
+        return "only its maker's signature makes an entity known"
+    if entity in state.known:
+        return "this entity is known here already"
+    if owner is not None:
+        if owner not in state.known:
+            return "the owner named is not known here"
+        if not state.acts_for(env.author, owner):
+            return "the maker does not act for the owner named"
+    if entity == state.place.place_id:
+        if owner != state.place.owner:
+            return "the place's founding record names another owner"
+        if not state.known[owner].founding.acts:
+            return "the owner of a place must act by itself, for now"
+        state.founded = True
+    state.known[entity] = Entity(founding, owner)
+    return None
+
+
+def _ask(state: State, env: Envelope, op: Op) -> str | None:
+    entity = op["entity"]
+    if not state.founded:
+        return "the place is not founded"
+    if entity not in state.known:
+        return "this entity is not known here"
+    if entity == state.place.place_id:
+        return "a place cannot be inside itself"
+    if not state.acts_for(env.author, entity):
+        return "the author does not act for this entity"
+    if entity in state.inside:
+        return "this entity is in the place already"
+    try:
+        at = _position(state, op["at"])
+    except PositionError as exc:
+        return str(exc)
+    state.asks[env.event_hash()] = Ask(entity, at, env.author)
+    return None
+
+
+def _accept(state: State, env: Envelope, op: Op) -> str | None:
+    role = op["role"]
+    if not state.founded:
+        return "the place is not founded"
+    if not state.may(env.author, ADMIT):
+        return "the author may not let others in"
+    asked = state.asks.get(op["ask"])
+    if asked is None:
+        return "no such request is waiting"
+    founding = state.known[asked.entity].founding
+    if founding.acts:
+        refused = _role_refused(state, env.author, role)
+        if refused is not None:
+            return refused
+    elif role is not None:
+        return "a thing takes no role"
+    del state.asks[op["ask"]]
+    state.inside[asked.entity] = asked.at
+    if role is not None:
+        state.roles[asked.entity] = role
+    return None
+
+
+def _role_refused(state: State, author: str, role: str | None) -> str | None:
+    """Why `author` may not give `role`, or None if it may."""
+    if role is None:
+        return "an entity that acts comes in with a role"
+    if role not in state.place.roles:
+        return "this place does not give that role"
+    if author != state.owner_key and ADMIT in ROLES[role]:
+        return "only the owner gives a role that lets others in"
+    return None
+
+
+def _move(state: State, env: Envelope, op: Op) -> str | None:
+    entity = op["entity"]
+    if not state.founded:
+        return "the place is not founded"
+    if entity not in state.known:
+        return "this entity is not known here"
+    if entity == state.place.place_id:
+        return "a place cannot be inside itself"
+    if not state.acts_for(env.author, entity):
+        return "the author does not act for this entity"
+    if not state.may(env.author, MOVE):
+        return "the author's role does not let it bring or move things here"
+    try:
+        at = _position(state, op["at"])
+    except PositionError as exc:
+        return str(exc)
+    state.inside[entity] = at
+    _forget_asks(state, entity)
+    return None
+
+
+def _leave(state: State, env: Envelope, op: Op) -> str | None:
+    entity = op["entity"]
+    if entity not in state.inside:
+        return "this entity is not in the place"
+    if not state.acts_for(env.author, entity):
+        return "the author does not act for this entity"
+    del state.inside[entity]
+    return None
+
+
+def _give(state: State, env: Envelope, op: Op) -> str | None:
+    entity = op["entity"]
+    if not state.founded:
+        return "the place is not founded"
+    if not state.may(env.author, ADMIT):
+        return "the author may not give roles here"
+    if entity not in state.known:
+        return "this entity is not known here"
+    if not state.known[entity].founding.acts:
+        return "a thing takes no role"
+    if entity == state.place.owner:
+        return "the owner needs no role"
+    refused = _role_refused(state, env.author, op["role"]) or _above(state, env.author, entity)
+    if refused is not None:
+        return refused
+    state.roles[entity] = op["role"]
+    return None
+
+
+def _withdraw(state: State, env: Envelope, op: Op) -> str | None:
+    entity = op["entity"]
+    if entity not in state.roles:
+        return "this entity holds no role here"
+    resigns = state.known[entity].founding.key == env.author
+    if not resigns:
+        if not state.may(env.author, ADMIT):
+            return "the author may not withdraw roles here"
+        refused = _above(state, env.author, entity)
+        if refused is not None:
+            return refused
+    del state.roles[entity]
+    return None
+
+
+def _above(state: State, author: str, entity: str) -> str | None:
+    """A steward does not change the role of one who may let others in."""
+    held = state.roles.get(entity)
+    if author != state.owner_key and held is not None and ADMIT in ROLES[held]:
+        return "only the owner changes the role of one who may let others in"
+    return None
+
+
+def _forget_asks(state: State, entity: str) -> None:
+    for asked in [key for key, ask in state.asks.items() if ask.entity == entity]:
+        del state.asks[asked]
+
+
+def _not_yet(state: State, env: Envelope, op: Op) -> str | None:
+    return "this kind of event is not applied yet"
+
+
+_HANDLERS: dict[str, Callable[[State, Envelope, Op], str | None]] = {
+    ev.MAKE: _make,
+    ev.ASK: _ask,
+    ev.ACCEPT: _accept,
+    ev.MOVE: _move,
+    ev.LEAVE: _leave,
+    ev.GIVE: _give,
+    ev.WITHDRAW: _withdraw,
+    ev.REMOVE: _not_yet,
+    ev.DESTROY: _not_yet,
+}

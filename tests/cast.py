@@ -37,3 +37,44 @@ KETTLE = Founding(maker=BOB_ADDRESS, name="kettle")           # Bob's
 # Alice's hall: a room measured in metres.
 HALL = PlaceFounding(place=Founding(maker=ALICE_ADDRESS, name="hall"),
                      owner=ALICE.entity_id(), frame="local")
+
+
+class Scene:
+    """Authors writing into places. Unless told otherwise, each author has
+    read every event written before its own."""
+
+    def __init__(self) -> None:
+        from swarmverse.author import Author
+
+        self._author = Author
+        self.authors: dict[str, object] = {}
+        self.written: list = []
+
+    def author(self, signer: Signer):  # type: ignore[no-untyped-def]
+        address: str = address_of(signer)
+        if address not in self.authors:
+            self.authors[address] = self._author(signer)
+        return self.authors[address]
+
+    def write(self, signer: Signer, place: PlaceFounding, op: dict, seen=None):  # type: ignore[no-untyped-def]
+        env = self.author(signer).write(place, op, self.written if seen is None else seen)
+        self.written.append(env)
+        return env
+
+    def events(self, place: PlaceFounding) -> list:
+        return [env for env in self.written if env.channel == place.channel_id()]
+
+    def replay(self, place: PlaceFounding):  # type: ignore[no-untyped-def]
+        from swarmverse.replay import replay
+
+        return replay(place, self.events(place))
+
+
+def founded(place: PlaceFounding = HALL) -> Scene:
+    """A scene in which Alice has made herself known and founded `place`."""
+    from swarmverse import events
+
+    scene = Scene()
+    scene.write(ALICE_KEY, place, events.make(ALICE))
+    scene.write(ALICE_KEY, place, events.make(place.place, owner=ALICE.entity_id()))
+    return scene

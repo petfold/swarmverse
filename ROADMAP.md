@@ -108,8 +108,8 @@ state (§9).
 - [x] The events: make, ask to enter and accept, move, leave, remove, give
       and withdraw a role, destroy (§7.4). An author signs them into a log
       of its own, one for each place, kept in the author's record store.
-- [ ] Replay: the channel's order, then the present facts, then an OntoDAG
-      store with `in`, `of` and positions, then a root (§9).
+- [x] Replay: the channel's order, then the present facts, then an OntoDAG
+      store with `in`, `of` and positions, then a root (§7.5, §9).
 - [ ] The world's own rules, checked at replay: one place at a time, at
       most one owner, and only what may own owns (§4.3, §5.6, §6.3).
 - [ ] A thing with no owner of its own belongs to the owner of the place

@@ -493,6 +493,72 @@ Three points about their form:
 - **An unknown kind of event does not count.** The version of the rules in
   the founding record (§7.3) says which kinds there are.
 
+### 7.5 Replay
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/replay.py` and
+`src/swarmverse/filing.py`).
+
+A reader works out a place in four steps.
+
+1. **Which events belong.** The events of the place's channel whose
+   signatures verify. Anything else is left out as if it had not arrived.
+2. **Which logs are whole.** An author's log counts from its first event
+   for as long as each event follows the one before: numbered one higher,
+   pointing at it, and with no second event of the same number. From the
+   first break on, nothing of that author counts. So a fork helps nobody:
+   whoever signs two events with one number loses both and all that follow.
+3. **One order.** ucomm's rule merges the logs. An event comes after
+   everything it points at, and events that do not know of each other are
+   put in order by their hashes.
+4. **The rules.** The reader applies the events in that order. Each one
+   counts or is refused, and the reader keeps the reason for each refusal.
+
+The result depends only on the set of events, never on the order in which
+they reached the reader.
+
+The rules as built:
+
+- **A place is founded by a signature.** A place is in force once its
+  maker has made it known for the owner that its founding record names,
+  and the maker acts for that owner. Until then nothing happens in it. A
+  stranger who writes a founding record that names Alice as owner gets a
+  place that never comes into force. For now the owner of a place must act
+  by itself; a place owned by a company waits for the "acts for"
+  permission of §5.1.
+- **Who signs for an entity.** Its own key, the key of its owner, of its
+  owner's owner, and so on.
+- **Nobody is made an owner without their signature.** A maker may name as
+  owner only an entity that the maker acts for.
+- **A role is standing consent.** Whoever holds a role may come and go, and
+  leaving does not end the role. Asking is for those who hold no role, and
+  for things whose owner holds none.
+- **A role cannot widen what an entity can do.** A dog that is made a
+  steward still only moves itself.
+- **A steward lets others in as visitors or guests.** Only the owner gives
+  or changes a role that lets others in.
+- **Speech has no event yet.** A visitor may speak (rule 2), so in this
+  version a visitor is in the place and can do nothing more.
+
+Then the reader files the present facts in a fresh OntoDAG store:
+
+| Fact | Filed as |
+|---|---|
+| Where an entity is | `in(<place>)` |
+| Its position | `frame(<place>)` with `east(...)`, `north(...)`, `up(...)` |
+| Whose it is | `of(<owner>)` |
+| What it is and can do | `entity`, `place`, `acts`, `can-move`, `can-own` and the like |
+| The role it holds | `guest(<place>)`, `steward(<place>)` or `visitor(<place>)` |
+
+A position names its frame. This answers §4.3 and goes one step further:
+with rooms inside a house, `in(house)` with `east(0m..5m)` would still mix
+the rooms, and `frame(hall)` with `east(0m..5m)` does not. Each entity's
+founding record is kept with it in the store. An entity that is known but
+outside, and holds no role, is not filed: it is at home (§7.1).
+
+The root of that store names the state and not the history. A bench that
+was moved twice and a bench that was put in the same spot at once give the
+same root.
+
 ## 8. The real world
 
 **Decided:** the three words below (D11, D22). **Proposed:** the rest of
