@@ -135,6 +135,8 @@ state (§9).
       world in one directory and shows it as text.
 - [x] A place's store served to AI agents through OntoDAG's MCP tools
       (D18, §7.10): `swarmverse serve`, read-only.
+- [x] Agents act through the same server when it is started with a signer:
+      one tool, `act`, takes the commands of the command line (§7.10).
 
 ## M2: on Swarm
 

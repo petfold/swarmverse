@@ -13,6 +13,8 @@ gives a default."""
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -286,11 +288,48 @@ def _serve(world: World, args: argparse.Namespace) -> None:
 
     for place in args.places:
         world.place(place)                       # an unknown name fails now, not later
+    who: str | None = args.who                   # only --as lets the agent act
+    if who is not None:
+        world.signer(who)                        # an unknown name fails now too
 
     def read():  # type: ignore[no-untyped-def]
         return World(world.home).filed(*args.places)    # a fresh look at the logs
 
-    Server(read, name="+".join(args.places)).serve()
+    def act(command: Sequence[str]) -> str:
+        assert who is not None
+        return run_as(world.home, who, command)
+
+    Server(read, name="+".join(args.places), act=act if who else None, who=who).serve()
+
+
+# The commands an agent may give through the server: those that act in the
+# world or read it. Not those that make keys or write files elsewhere.
+AGENT_COMMANDS = ("thing", "place", "put", "ask", "accept", "give", "withdraw", "leave",
+                  "remove", "destroy", "door", "go", "look", "log", "where")
+
+
+def run_as(home: Path, who: str, command: Sequence[str]) -> str:
+    """One command of this command line, given by an agent that signs as
+    `who` in the world kept at `home`. Returns what the command says.
+    Raises WorldError if an agent may not give the command, if it is
+    malformed, or if it is not done."""
+    if (not isinstance(command, list | tuple) or not command
+            or not all(isinstance(word, str) for word in command)):
+        raise WorldError("a command is a list of words, such as [\"look\", \"hall\"]")
+    if command[0] not in AGENT_COMMANDS:
+        raise WorldError(f"{command[0]!r} is not a command an agent may give; "
+                         f"the commands are {', '.join(AGENT_COMMANDS)}")
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said):
+            args = _parser().parse_args(list(command))
+    except SystemExit:
+        raise WorldError(said.getvalue().strip() or "the command is malformed") from None
+    if args.who is not None or args.home is not None:
+        raise WorldError("the server says who signs and where the world is kept")
+    args.who = who
+    answer: str | None = args.run(World(home), args)
+    return answer or ""
 
 
 # --- helpers ----------------------------------------------------------------------
@@ -441,7 +480,8 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--where", dest="terms", nargs="+", required=True, metavar="TERM",
                      help="terms that all hold, such as 'in(hall)', 'of(alice)', door, acts")
     sub = add("serve", _serve, "serve the store of one or more places to AI agents: "
-              "MCP on standard input and output, read-only", signed=False)
+              "MCP on standard input and output. Read-only, unless --as names who "
+              "the agent signs as")
     sub.add_argument("places", nargs="+", metavar="place")
     sub = add("page", _page, "one or more places as they stand, as one HTML page",
               signed=False)

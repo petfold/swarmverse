@@ -835,9 +835,18 @@ entity: its founding record, for a place its channel and rules, and for a
 door the founding record of the place it leads to. With it an agent can
 follow a door from the store alone.
 
-The server only reads. An agent that wants to act holds a key and signs
-events, as a person does: the helper of §5.1 is such an agent. Tools for
-acting can follow; they would be the commands of §7.9 under other names.
+Started like that, the server only reads. Started with a signer, as in
+`swarmverse serve hall --as helper`, it has one more tool, `act`, which
+takes a command of §7.9 as a list of words and signs with that key. The
+helper of §5.1 is such an agent. The rules of the place decide whether
+what the agent does counts, as they do for a person: what they refuse is
+not written, and the answer says why. Each answer gives the root
+afterwards.
+
+An agent cannot make keys through the server, write files outside the
+world, or sign as anybody else. The server speaks to one program over
+standard input and output and opens no port, so the agent is whoever the
+key's holder started it for.
 
 ### 7.11 A page
 

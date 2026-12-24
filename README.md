@@ -110,7 +110,9 @@ for trying the world out, not for guarding anything of value.
 AI agents read the same world through MCP. `swarmverse serve hall` speaks
 MCP on standard input and output and offers OntoDAG's read-only tools over
 the hall's store, so an agent can ask what is in the hall, whose it is and
-where the doors lead. Every answer cites the root it was read from.
+where the doors lead. Every answer cites the root it was read from. With
+`--as bob` the agent can also act, signing as Bob, under the same rules
+as a person at the command line.
 
 A place can also lie over the Earth, with positions as rectangles of
 latitude and longitude. Bob's cabin is a place of his own, and Alice, who
