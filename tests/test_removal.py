@@ -307,3 +307,23 @@ def test_a_place_destroyed_elsewhere_holds_nothing() -> None:
     assert both.names("place") == ["hall"] and BENCH_ID not in both.nodes
     assert both.clashes == (Clash(DESTROYED, KITCHEN.place_id, (KITCHEN.place_id,)),)
     assert both.root == file([kitchen.replay(KITCHEN), hall.replay(HALL)]).root
+
+
+def test_removal_drops_every_request_that_the_removed_one_signed() -> None:
+    """Bob asks for his dog, who has a key of its own. Alice removes Bob.
+    His request goes with him: a steward cannot say yes to it afterwards."""
+    from cast import MALLORY, MALLORY_KEY
+
+    scene = with_bob()
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    asked = scene.write(MALLORY_KEY, HALL, events.ask(MALLORY.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="steward"))
+    scene.write(BOB_KEY, HALL, events.make(REX, owner=B))
+    request = scene.write(BOB_KEY, HALL, events.ask(REX.entity_id(), at=SPOT))
+    assert list(scene.replay(HALL).asks) == [request.event_hash()]
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=last_of(scene, BOB_ADDRESS)))
+    assert scene.replay(HALL).asks == {}
+    scene.write(MALLORY_KEY, HALL, events.accept(request.event_hash(), role="guest"))
+    state = scene.replay(HALL)
+    assert reasons(state) == ["no such request is waiting"]
+    assert REX.entity_id() not in state.inside

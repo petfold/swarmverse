@@ -703,9 +703,9 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
     for known in gone:
         _out(state, known)
         state.roles.pop(known, None)
-    for asked in [key for key, ask in state.asks.items()
-                  if ask.author == key or ask.entity in gone]:
-        del state.asks[asked]
+    for request in [request for request, ask in state.asks.items()
+                    if ask.author == key or ask.entity in gone]:
+        del state.asks[request]
     state.out.add(key)
     return None
 
