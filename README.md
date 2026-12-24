@@ -72,7 +72,8 @@ python checks/stack_in_memory.py   # the whole stack, in memory
 
 The last one signs seven events into two logs, lets two readers collect
 them in different orders, and prints the root that both reach. Nothing
-touches a network.
+touches a network. The tests run all four and hold the results that the
+design cites.
 
 ## Licence
 

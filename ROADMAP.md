@@ -94,7 +94,9 @@ state (§9).
       depends on ucomm, recordstore and OntoDAG, which no other package
       pulls in together (§11, smaller points). CI runs the tests, ruff and
       mypy on Python 3.11 and 3.12.
-- [ ] The four scripts in `checks/` turned into tests.
+- [x] The four scripts in `checks/` turned into tests. The scripts stay,
+      because DESIGN.md cites them; `tests/test_checks.py` runs them and
+      holds the results the design leans on.
 - [ ] The founding record of an entity, and its id, which holds neither the
       owner nor the place (§5.5).
 - [ ] A place as a ucomm channel. Its founding record names the owner, the
