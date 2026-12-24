@@ -520,7 +520,7 @@ The rules as built:
 
 - **A place is founded by a signature.** A place is in force once its
   maker has made it known for the owner that its founding record names,
-  and the maker acts for that owner. Until then nothing happens in it. A
+  and the maker acts for that owner. Until then nothing can be in it. A
   stranger who writes a founding record that names Alice as owner gets a
   place that never comes into force. For now the owner of a place must act
   by itself; a place owned by a company waits for the "acts for"
@@ -529,9 +529,10 @@ The rules as built:
   owner's owner, and so on.
 - **Nobody is made an owner without their signature.** A maker may name as
   owner only an entity that the maker acts for.
-- **A role is standing consent.** Whoever holds a role may come and go, and
-  leaving does not end the role. Asking is for those who hold no role, and
-  for things whose owner holds none.
+- **A role is standing consent.** Leaving does not end a role. A guest or a
+  steward may come back, and bring things, without asking again. A
+  visitor's role does not cover moving, so a visitor who has left asks
+  again.
 - **A role cannot widen what an entity can do.** A dog that is made a
   steward still only moves itself.
 - **A steward lets others in as visitors or guests.** Only the owner gives
@@ -584,6 +585,40 @@ outside, and holds no role, is not filed: it is at home (§7.1).
 The root of that store names the state and not the history. A bench that
 was moved twice and a bench that was put in the same spot at once give the
 same root.
+
+### 7.6 Removal, home and destroying
+
+**Proposed.** Built on 25 December 2026. This is rule 3 and §7.1 as the
+replay applies them.
+
+- **Home needs no record of its own.** An entity that a place knows, and
+  that is not in it, is at home: in its owner's keeping, or simply outside
+  if it has no owner. So a removal changes one fact, and nothing has to be
+  written anywhere else. In this version a place learns of an entity from a
+  `make` event in its own channel. A log of the owner's own that every
+  place can read comes with Swarm (M2).
+- **Removing a thing** takes it out of the place. It stays its owner's. A
+  guest may bring it back, because her role allows that; an owner who
+  wants it kept out lowers the role or removes the guest.
+- **Removing one who acts** takes out every entity that acts with the same
+  key, withdraws their roles and drops what they had asked for. It also
+  sends home the things that only that key could take out again: the
+  removed one's own things, and those it holds through a company. Otherwise
+  they would be trapped, and rule 4 says that the owner cannot trap
+  things. What acts with a key of its own, such as the removed one's dog,
+  stays and can leave by itself.
+- **The owner of a place is not removed from it,** and a thing with no
+  owner of its own is not removed either, because it has no home. The
+  owner of the land keeps it or destroys it.
+- **Destroying is for the owner of the entity:** whoever signs for that
+  owner. A helper cannot destroy itself. One who has no owner cannot be
+  destroyed at all in this version. An owner is not destroyed while it
+  owns something, so nothing is left with a destroyed owner. A place and
+  its owner are not destroyed from inside the place. What was destroyed
+  cannot be made again.
+- **Destroyed in one place means destroyed.** A reader of several places
+  files such an entity in none of them and lists the places that still
+  show it.
 
 ## 8. The real world
 

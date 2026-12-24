@@ -116,8 +116,9 @@ state (§9).
       claim is filed and the clash is listed.
 - [x] A thing with no owner of its own belongs to the owner of the place
       (§6.4, §7.5).
-- [ ] Home as the owner's keeping, and removal that sends things home
-      (§7.1, D29).
+- [x] Home as the owner's keeping, and removal that sends things home
+      (§7.1, §7.6, D29). Destroying, which is the owner's alone, is built
+      with it.
 - [ ] The removal that wins: nothing signed after it counts (§7, rule 5).
 - [ ] A test that the same events, arriving in any order, give the same
       root.

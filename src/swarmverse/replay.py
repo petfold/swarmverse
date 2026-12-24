@@ -60,9 +60,13 @@ class State:
 
     `known` holds every entity that was made known here and not destroyed.
     `inside` maps the id of each entity in the place to its position, or to
-    None if it has none. `roles` maps the id of an entity to the role it
-    holds. `asks` holds the requests to enter that wait for an answer, by
-    the hash of the asking event."""
+    None if it has none. A known entity that is not inside is at home, in
+    its owner's keeping, or simply outside if it has no owner (section
+    7.1). `roles` maps the id of an entity to the role it holds. `asks`
+    holds the requests to enter that wait for an answer, by the hash of the
+    asking event. `destroyed` holds the ids of the entities that are no
+    more. `records` holds every founding record that the place's events
+    carry, by id, whether or not its making counted."""
 
     place: PlaceFounding
     founded: bool = False
@@ -70,15 +74,38 @@ class State:
     inside: dict[str, Position | None] = field(default_factory=dict)
     roles: dict[str, str] = field(default_factory=dict)
     asks: dict[str, Ask] = field(default_factory=dict)
+    destroyed: set[str] = field(default_factory=set)
+    records: dict[str, Founding] = field(default_factory=dict)
     refusals: list[Refusal] = field(default_factory=list)
     counted: list[str] = field(default_factory=list)
 
     @property
     def owner_key(self) -> str | None:
         """The address whose signature rules the place: the key of its owner.
-        None until the owner has been made known."""
-        owner = self.known.get(self.place.owner)
-        return owner.founding.key if owner is not None else None
+        None if no event of the place carries the owner's founding record."""
+        owner = self.records.get(self.place.owner)
+        return owner.key if owner is not None else None
+
+    def keeping(self, owner: str) -> list[str]:
+        """The ids of the known entities that are `owner`'s and in its
+        keeping: at home, as far as this place can tell (section 7.1)."""
+        return sorted(entity for entity in self.known
+                      if entity not in self.inside and self.owner_of(entity) == owner)
+
+    def first_key(self, entity: str) -> str | None:
+        """The key that is nearest to `entity`: its own if it acts, or else
+        that of the first of its owners, going up, that acts."""
+        seen: set[str] = set()
+        current: str | None = entity
+        while current is not None and current not in seen:
+            seen.add(current)
+            known = self.known.get(current)
+            if known is None:
+                return None
+            if known.founding.key is not None:
+                return known.founding.key
+            current = known.owner
+        return None
 
     def landbound(self, entity: str) -> bool:
         """Is `entity` a thing with no owner of its own: one that does not
@@ -145,9 +172,14 @@ def replay(place: PlaceFounding, events: Iterable[Envelope]) -> State:
     mine = [env for env in events if _belongs(env, channel)]
     ordered: list[Envelope] = merge_causal(mine)
     unbroken = _unbroken(ordered)
+    ops = {env.event_hash(): ev.parse(env.inline) for env in ordered}
     state = State(place=place)
+    for made in ops.values():
+        if made is not None and made["op"] == ev.MAKE:
+            record = ev.founding_of(made)
+            state.records[record.entity_id()] = record
     for env in ordered:
-        op = ev.parse(env.inline)
+        op = ops[env.event_hash()]
         kind = op["op"] if op is not None else None
         if env.event_hash() not in unbroken:
             reason: str | None = "the author's log is broken at or before this event"
@@ -207,6 +239,8 @@ def _make(state: State, env: Envelope, op: Op) -> str | None:
     entity, owner = founding.entity_id(), op["owner"]
     if founding.maker != env.author:
         return "only its maker's signature makes an entity known"
+    if entity in state.destroyed:
+        return "this entity was destroyed"
     if entity in state.known:
         if state.known[entity].owner != owner:
             return "an entity keeps the owner it was made with"
@@ -370,8 +404,62 @@ def _forget_asks(state: State, entity: str) -> None:
         del state.asks[asked]
 
 
-def _not_yet(state: State, env: Envelope, op: Op) -> str | None:
-    return "this kind of event is not applied yet"
+def _remove(state: State, env: Envelope, op: Op) -> str | None:
+    """Rule 3. The removal is one signature of the owner's. Where the removed
+    entity is afterwards follows from the rule: it is at home, in its
+    owner's keeping, or simply outside if it has no owner."""
+    entity, last = op["entity"], op["last"]
+    if env.author != state.owner_key:
+        return "only the owner of the place removes"
+    record = state.records.get(entity)
+    if record is None:
+        return "this entity is not known here"
+    if not record.acts:
+        if last is not None:
+            return "a thing signs nothing, so its removal names no event"
+        if entity not in state.inside:
+            return "this entity is not in the place"
+        if state.landbound(entity):
+            return "a thing with no owner of its own has no home to go to"
+        del state.inside[entity]
+        _forget_asks(state, entity)
+        return None
+    if last is None:
+        return "the removal of one who acts names the last of its events that counts"
+    if record.key == state.owner_key:
+        return "the owner of the place is not removed from it"
+    # The one who acts goes, and with it everything that only its key could
+    # take out again: otherwise those things would be trapped (rule 4).
+    gone = {known for known in state.known if state.first_key(known) == record.key}
+    for known in gone:
+        state.inside.pop(known, None)
+        state.roles.pop(known, None)
+    for asked in [key for key, ask in state.asks.items()
+                  if ask.author == record.key or ask.entity in gone]:
+        del state.asks[asked]
+    return None
+
+
+def _destroy(state: State, env: Envelope, op: Op) -> str | None:
+    """Rule 3: only the owner of an entity destroys it."""
+    entity = op["entity"]
+    if entity not in state.known:
+        return "this entity is not known here"
+    if entity in (state.place.place_id, state.place.owner):
+        return "a place and its owner are not destroyed from inside the place"
+    owner = state.owner_of(entity)
+    if owner is None:
+        return "this entity has no owner, and only an owner destroys"
+    if not state.acts_for(env.author, owner):
+        return "only the owner of an entity destroys it"
+    if any(other.owner == entity for other in state.known.values()):
+        return "this entity still owns something"
+    del state.known[entity]
+    state.inside.pop(entity, None)
+    state.roles.pop(entity, None)
+    _forget_asks(state, entity)
+    state.destroyed.add(entity)
+    return None
 
 
 _HANDLERS: dict[str, Callable[[State, Envelope, Op], str | None]] = {
@@ -382,6 +470,6 @@ _HANDLERS: dict[str, Callable[[State, Envelope, Op], str | None]] = {
     ev.LEAVE: _leave,
     ev.GIVE: _give,
     ev.WITHDRAW: _withdraw,
-    ev.REMOVE: _not_yet,
-    ev.DESTROY: _not_yet,
+    ev.REMOVE: _remove,
+    ev.DESTROY: _destroy,
 }

@@ -40,6 +40,7 @@ from .replay import State
 TWO_PLACES = "in two places at once"
 TWO_OWNERS = "two owners"
 TWO_FOUNDINGS = "two founding records for one place"
+DESTROYED = "destroyed in one place and still known in another"
 
 # What every store declares before any fact, so that equal facts give equal
 # roots: the two relations beside OntoDAG's own `in`, the axes of a local
@@ -61,8 +62,9 @@ class Clash:
     """Places that were filed together disagree about `entity`. `what` says
     how, and `between` holds what they name: the ids of the places for an
     entity in two places at once, the ids of the owners for an entity with
-    two owners (an empty string stands for "no owner"), and the channels
-    for a place with two founding records."""
+    two owners (an empty string stands for "no owner"), the channels for a
+    place with two founding records, and the ids of the places that still
+    know an entity which was destroyed in another."""
 
     what: str
     entity: str
@@ -122,15 +124,27 @@ def file(states: Iterable[State]) -> Filed:
     places = {place: by_channel[claimed[0]]
               for place, claimed in channels.items() if len(claimed) == 1}
 
+    # What was destroyed in one place is no more in any (rule 3). A place
+    # that was destroyed holds nothing.
+    gone = {entity for state in places.values() for entity in state.destroyed}
+    still: dict[str, list[str]] = {place: [place] for place in places if place in gone}
+    places = {place: state for place, state in places.items() if place not in gone}
     foundings: dict[str, Founding] = {}
     owners: dict[str, set[str | None]] = {}
     where: dict[str, list[tuple[str, Position | None]]] = {}
     for place, state in places.items():
         for entity, known in state.known.items():
+            if entity in gone:
+                if place not in still.setdefault(entity, []):
+                    still[entity].append(place)
+                continue
             foundings[entity] = known.founding
-            owners.setdefault(entity, set()).add(known.owner)
+            owners.setdefault(entity, set()).add(None if known.owner in gone else known.owner)
         for entity, position in state.inside.items():
-            where.setdefault(entity, []).append((place, position))
+            if entity not in gone:
+                where.setdefault(entity, []).append((place, position))
+    clashes += [Clash(DESTROYED, entity, tuple(sorted(known_in)))
+                for entity, known_in in still.items()]
     clashes += [Clash(TWO_OWNERS, entity, tuple(sorted(owner or "" for owner in named)))
                 for entity, named in owners.items() if len(named) > 1]
     clashes += [Clash(TWO_PLACES, entity, tuple(sorted(place for place, _ in found)))
@@ -161,7 +175,8 @@ def file(states: Iterable[State]) -> Filed:
                       "roles": list(state.place.roles), "rules": state.place.rules,
                       "registry": state.place.registry}
         for entity, role in state.roles.items():
-            facts[node(entity)].add(f"{role}({here})")
+            if entity not in gone:
+                facts[node(entity)].add(f"{role}({here})")
     for entity, found in where.items():
         if len(found) > 1:
             node(entity)                        # filed, and in neither place
@@ -172,10 +187,12 @@ def file(states: Iterable[State]) -> Filed:
         if position is not None:
             terms.add(f"frame({here})")
             terms.update(f"{axis}({span})" for axis, span in position)
-        if places[place].landbound(entity) and len(owners[entity]) == 1:
+        land_owner = places[place].place.owner
+        if (places[place].landbound(entity) and len(owners[entity]) == 1
+                and land_owner not in gone):
             # A thing with no owner of its own belongs to the owner of the
             # place it lies in (section 6.4).
-            terms.add(f"of({node(places[place].place.owner)})")
+            terms.add(f"of({node(land_owner)})")
 
     dag = EagerOntoDAG(RecordStore(MemoryBytesStore()))
     prelude.apply(dag)
