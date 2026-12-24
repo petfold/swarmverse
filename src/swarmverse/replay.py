@@ -97,9 +97,16 @@ class State:
     an address to the number of the first event of its log that is missing
     though a later one was read. `unmet` holds the hashes of the requests
     that somebody who may let others in has accepted, and that the reader
-    has not read or that wait behind a gap. A log that cannot be read
-    counts as unknown, never as empty (decision D17): see `doubted`,
-    `settled` and `in_doubt`."""
+    has not read or that wait behind a gap. `missing` maps the hash of an
+    event that the reader has not read to the keys whose events count here
+    and have it in their past: where those events fall in the order is not
+    known for sure. A log that cannot be read counts as unknown, never as
+    empty (decision D17): see `doubted`, `settled` and `in_doubt`.
+
+    `whole` holds the hashes of the events whose whole past is among the
+    events read. `heads` lists the newest events that a writer who has read
+    all this points at: each counts, is whole, and is pointed at by no
+    other such event. Each comes with its author."""
 
     place: PlaceFounding
     founded: bool = False
@@ -115,6 +122,9 @@ class State:
     unread: set[str] = field(default_factory=set)
     gaps: dict[str, int] = field(default_factory=dict)
     unmet: set[str] = field(default_factory=set)
+    missing: dict[str, set[str]] = field(default_factory=dict)
+    whole: set[str] = field(default_factory=set)
+    heads: list[tuple[str, str]] = field(default_factory=list)
     refusals: list[Refusal] = field(default_factory=list)
     counted: list[str] = field(default_factory=list)
 
@@ -156,11 +166,18 @@ class State:
         key matters here. What these keys sign for is not known for sure."""
         return set(self.unread) | {key for key in self.gaps if self.standing(key)}
 
+    def blurred(self) -> set[str]:
+        """The keys with an event that counts and has an unread event in
+        its past. Where such an event falls in the order is not known for
+        sure, and so neither is what it did."""
+        return {key for keys in self.missing.values() for key in keys}
+
     @property
     def settled(self) -> bool:
         """Has the reader read all that matters: every such log to the end,
-        and every request that was accepted?"""
-        return not self.doubted() and not self.unmet
+        every request that was accepted, and the whole past of every event
+        that counts?"""
+        return not self.doubted() and not self.unmet and not self.missing
 
     def in_doubt(self, entity: str) -> bool:
         """Might `entity` stand otherwise than this state shows, because a
@@ -168,11 +185,9 @@ class State:
         is such a log, or if the reader could not even tell whether the
         place is founded, everything in the place is in doubt."""
         doubted = self.doubted()
-        if not doubted:
-            return False
-        if not self.founded or self.owner_key in doubted:
+        if doubted and (not self.founded or self.owner_key in doubted):
             return True
-        return bool(self.keys_for(entity) & doubted)
+        return bool(self.keys_for(entity) & (doubted | self.blurred()))
 
     def keeping(self, owner: str) -> list[str]:
         """The ids of the known entities that are `owner`'s and in its
@@ -274,9 +289,18 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
             record = ev.founding_of(made)
             state.records[record.entity_id()] = record
     state.bars = _bars(place, ordered, ops, unbroken, state.records)
+    # An event whose whole past is at hand has one place in the order,
+    # whoever merges. The merge puts an event after all it points at, so
+    # one pass in its order finds them.
+    whole = state.whole
+    for env in ordered:
+        if all(ref in whole for ref in env.refs):
+            whole.add(env.event_hash())
+    blurry: list[tuple[Envelope, bool]] = []
     for env in ordered:
         op = ops[env.event_hash()]
         kind = op["op"] if op is not None else None
+        stood = env.event_hash() not in whole and state.standing(env.author)
         if env.event_hash() not in unbroken:
             reason: str | None = stopped[env.author][1]
         elif _barred(state.bars, env):
@@ -287,12 +311,36 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
             reason = "the author has been removed from the place"
         else:
             reason = _HANDLERS[op["op"]](state, env, op)
-            if reason == NO_REQUEST and _not_read(op["ask"], authors, unbroken, stopped):
+            if reason == PAST_UNREAD or (reason == NO_REQUEST and _not_read(
+                    op["ask"], authors, unbroken, stopped)):
                 state.unmet.add(op["ask"])
         if reason is None:
             state.counted.append(env.event_hash())
+            if env.event_hash() not in whole:
+                blurry.append((env, stood))
         else:
             state.refusals.append(Refusal(env.event_hash(), env.author, env.seq, kind, reason))
+    refs = {env.event_hash(): env.refs for env in ordered}
+    # A stranger's event may point at anything, and nobody can be made to
+    # read it. So what is missing matters only behind the events of those
+    # who matter here, or did when the event fell: who made or own the
+    # place, hold a role or have something inside.
+    for env, stood in blurry:
+        if not stood and not state.standing(env.author):
+            continue
+        todo, passed = [env.event_hash()], {env.event_hash()}
+        while todo:
+            for ref in refs[todo.pop()]:
+                if ref in passed:
+                    continue
+                passed.add(ref)
+                if ref not in refs:
+                    state.missing.setdefault(ref, set()).add(env.author)
+                elif ref not in whole:
+                    todo.append(ref)
+    sound = [event for event in state.counted if event in whole]
+    pointed_at = {ref for event in sound for ref in refs[event]}
+    state.heads = [(event, authors[event]) for event in sound if event not in pointed_at]
     return state
 
 
@@ -547,6 +595,10 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
     asked = state.asks.get(op["ask"])
     if asked is None:
         return NO_REQUEST
+    if op["ask"] not in state.whole:
+        # Where the request falls in the order is not known for sure, so a
+        # reader who holds more might find it after this yes.
+        return PAST_UNREAD
     founding = state.known[asked.entity].founding
     if founding.acts:
         refused = (_role_refused(state, env.author, role)
@@ -569,6 +621,7 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
     return None
 
 
+PAST_UNREAD = "the request points at events that were not read"
 NO_AREA = "a place needs ground: this rectangle has no area"
 TAKEN = "this ground is taken: another place stands on part of it"
 

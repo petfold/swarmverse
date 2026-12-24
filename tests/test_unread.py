@@ -250,3 +250,105 @@ def test_reading_on_settles_the_state() -> None:
     assert not stale.settled and fresh.settled
     assert file([fresh]).root == file([replay(HALL, scene.events(HALL))]).root
     assert file([fresh]).names(f"doubt({HALL_NODE})") == []
+
+
+# --- an event that counts and points at what was not read ---------------------------
+
+def _stranger(scene, count: int = 3) -> list:  # type: ignore[no-untyped-def, type-arg]
+    """Mallory, who holds no role, makes herself known and asks to come in,
+    again and again. Returns her events."""
+    M = MALLORY.entity_id()
+    founding = scene.events(HALL)[:2]
+    hers = [scene.write(MALLORY_KEY, HALL, events.make(MALLORY), seen=founding)]
+    for _ in range(count):
+        hers.append(scene.write(MALLORY_KEY, HALL, events.ask(M), seen=founding))
+    return hers
+
+
+def test_a_reader_who_lacks_what_an_event_points_at_is_not_settled() -> None:
+    """Bob has read a stranger's log and his next event points at it. A
+    reader who holds every event of Alice and Bob and not the stranger's
+    cannot tell where Bob's event falls in the order. That reader says so,
+    and its root differs from that of a reader who holds everything."""
+    scene = hall()
+    hers = _stranger(scene)
+    move = scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at={"east": "5m..6m"}))
+    assert hers[-1].event_hash() in move.refs
+    everything = scene.events(HALL)
+    full = replay(HALL, everything)
+    partial = replay(HALL, [env for env in everything if env.author != MALLORY_ADDRESS])
+    assert full.settled and full.missing == {}
+    assert not partial.settled
+    assert partial.missing == {hers[-1].event_hash(): {BOB_ADDRESS}}
+    assert partial.in_doubt(KETTLE_ID) and not partial.in_doubt(BENCH_ID)
+    filed = file([partial])
+    assert filed.missing == {HALL.place_id: (hers[-1].event_hash(),)}
+    assert f"event.{hers[-1].event_hash()}" in [
+        item.name for item in filed.dag.get([f"unread({HALL_NODE})"])]
+    assert filed.names(f"doubt({HALL_NODE})") == ["bob", "kettle"]
+    assert filed.root != file([full]).root
+
+
+def test_a_strangers_loose_end_unsettles_nobody() -> None:
+    """Mallory's request points at an event that nobody has. She matters
+    to nobody here, so the place stays settled, and an honest author does
+    not point at her request."""
+    scene = hall()
+    M = MALLORY.entity_id()
+    made = scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    loose = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=2, kind=EventKind.CONTROL,
+        refs=tuple(sorted((made.event_hash(), "ab" * 32))),
+        inline=events.encode(events.ask(M))), MALLORY_KEY)
+    read = [*scene.events(HALL), loose]
+    state = replay(HALL, read)
+    assert list(state.asks) == [loose.event_hash()] and state.settled
+    bench = scene.write(ALICE_KEY, HALL, events.move(BENCH_ID, at={"east": "3m..4m"}),
+                        seen=read)
+    assert loose.event_hash() not in bench.refs and made.event_hash() in bench.refs
+
+
+def test_a_request_with_an_unread_past_is_not_answered() -> None:
+    """Alice cannot say yes to Mallory's request while it points at an event
+    that Alice has not read: a reader who holds that event might find the
+    request after the yes. The yes does not count, and the reader is not
+    settled, because somebody may have been let in."""
+    from swarmverse.replay import PAST_UNREAD
+
+    scene = hall()
+    M = MALLORY.entity_id()
+    made = scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    loose = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=2, kind=EventKind.CONTROL,
+        refs=tuple(sorted((made.event_hash(), "ab" * 32))),
+        inline=events.encode(events.ask(M))), MALLORY_KEY)
+    read = [*scene.events(HALL), loose]
+    yes = scene.write(ALICE_KEY, HALL, events.accept(loose.event_hash(), role="guest"),
+                      seen=read)
+    state = replay(HALL, [*read, yes])
+    assert [refusal.reason for refusal in state.refusals] == [PAST_UNREAD]
+    assert M not in state.inside and M not in state.roles
+    assert state.unmet == {loose.event_hash()} and not state.settled
+
+
+def test_a_loose_end_counts_once_its_author_matters() -> None:
+    """Mallory makes herself known with an event that points at one nobody
+    has. Then Alice gives her a role. Now Mallory matters here, and where
+    her making falls in the order is not known for sure."""
+    scene = hall()
+    newest = scene.events(HALL)[-1].event_hash()
+    loose = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=1, kind=EventKind.CONTROL,
+        refs=tuple(sorted((newest, "ab" * 32))),
+        inline=events.encode(events.make(MALLORY))), MALLORY_KEY)
+    read = [*scene.events(HALL), loose]
+    assert replay(HALL, read).settled
+    last = [env for env in read if env.author == ALICE_ADDRESS][-1]
+    give = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=ALICE_ADDRESS, seq=last.seq + 1,
+        kind=EventKind.CONTROL, refs=tuple(sorted((last.event_hash(), loose.event_hash()))),
+        inline=events.encode(events.give(MALLORY.entity_id(), "guest"))), ALICE_KEY)
+    state = replay(HALL, [*read, give])
+    assert state.roles[MALLORY.entity_id()] == "guest"
+    assert state.missing == {"ab" * 32: {ALICE_ADDRESS, MALLORY_ADDRESS}}
+    assert not state.settled

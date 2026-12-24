@@ -1022,7 +1022,8 @@ read, and marked `doubt(<place>)`: the kettle is not known, and it is not
 gone. If the owner's log is the unread one, everything in the place is in
 doubt.
 
-A reader can also see for itself that something is missing, in two ways.
+A reader can also see for itself that something is missing, in three
+ways.
 
 It holds an author's fourth event and not the third. The later events then
 wait, and count once the missing one is read. Such a gap puts the author's
@@ -1038,6 +1039,27 @@ request's hash under `unread(<place>)`. Only the accept of one who may let
 others in counts for this, so a stranger cannot stir up doubt. A steward
 could, by accepting a request that nobody made; the owner's answer is to
 remove that steward from before the event (rule 5).
+
+Or it holds an event that counts and points at one it has not read. The
+merge puts an event after all it points at, so where this one falls in the
+order is then not known for sure, and neither is what it did. Bob has read
+a stranger's log and his next move points at it. A reader who holds all of
+Alice's and Bob's events, and not the stranger's, may put Bob's move
+before Alice's taking his role away, where a reader who holds everything
+puts it after. So the first reader is not settled: the store files the
+unread event's hash under `unread(<place>)`, and what Bob signs for is in
+doubt. This counts only behind the events of those who matter in the
+place, or did when the event fell. A stranger who points at nothing stirs
+up no doubt.
+
+**What an honest event points at.** The author's own event before it;
+the newest events that count and whose whole past the author has read,
+all of those from people who matter in the place and at most thirty-two
+from strangers; and, for a yes, the request it answers. It points at
+nothing that does not count. Otherwise a stranger's events, which not
+every reader holds, would settle where an honest event falls, and three
+thousand of them would swell the next honest event to 200 kilobytes. A
+yes does not count while the request's own past is unread.
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what
@@ -1100,6 +1122,13 @@ there.
   package leave the profile unset, and the package binds the place's
   founding record into the channel's id through the nonce (§7.3).
 - The rule that turns one of worldwatch's H3 cells into a rectangle.
+  Built on 25 December 2026 (§4.7).
+- **For M2: a hash does not say whose log holds the event.** A yes names
+  its request by hash, and every event points at others by hash. On Swarm
+  nobody can list the logs of a channel, so a reader who lacks such an
+  event cannot tell where to look for it. An event that answers or points
+  at another author's event should name that author's address too. The
+  first version runs on one machine, where every log is at hand.
 - Whether a person shows one key in every place, or a separate key in each
   so that their visits cannot be linked.
 - OntoDAG's `±` takes the Earth's size for every body, so a position on an

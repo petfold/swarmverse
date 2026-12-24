@@ -214,12 +214,14 @@ def test_asking_needs_standing_over_the_entity() -> None:
     scene.write(ALICE_KEY, HALL, events.ask(HALL_ID))
     state = scene.replay(HALL)
     assert state.asks == {}
-    assert reasons(state) == [
+    # Alice does not point at what did not count, so her refused request
+    # has no fixed place among Mallory's.
+    assert sorted(reasons(state)) == sorted([
         "the author does not act for this entity",
         "this entity is not known here",
         "'west' is not an axis of this place's frame",
         "a place cannot be inside itself",
-    ]
+    ])
 
 
 # --- moving and leaving ---------------------------------------------------------

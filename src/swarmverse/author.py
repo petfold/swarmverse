@@ -15,8 +15,12 @@ from ucomm.envelope import Envelope, EventKind
 from ucomm.signing import address_of, sign_envelope
 from ucomm.store import RecordStoreAuthorLog
 
-from .events import Op, encode
+from .events import ACCEPT, Op, encode
 from .place import PlaceFounding
+from .replay import replay
+
+# The most events of strangers that one event points at.
+MAX_REFS = 32
 
 
 class Author:
@@ -38,9 +42,14 @@ class Author:
         it, and return it.
 
         The event points at the author's previous event in the place, so the
-        log is a chain, and at the newest of the events in `seen`: those that
-        no other event in `seen` points at. Pass what the author has read of
-        the place; an event counts as later than everything it points at."""
+        log is a chain, and at the newest of the events in `seen` that count
+        and whose whole past is in `seen`: those that no other such event
+        points at. Pass what the author has read of the place; an event
+        counts as later than everything it points at.
+
+        It points at nothing that does not count. Otherwise a stranger's
+        events, which not every reader holds, would settle where an honest
+        event falls in the order, and could swell it without limit."""
         return self.keep(self.draft(place, op, seen))
 
     def draft(self, place: PlaceFounding, op: Op, seen: Iterable[Envelope] = ()) -> Envelope:
@@ -50,9 +59,16 @@ class Author:
         mine = self.events(place)
         refs = {env.event_hash() for env in mine[-1:]}
         others = [env for env in seen if env.channel == place.channel_id()]
-        pointed_at = {ref for env in [*others, *mine] for ref in env.refs} | refs
-        refs.update(env.event_hash() for env in others
-                    if env.event_hash() not in pointed_at and env.author != self.address)
+        state = replay(place, [*others, *mine])
+        heads = [(event, author) for event, author in state.heads if author != self.address]
+        # Every head of one who matters in the place, and the newest of the
+        # strangers' as far as there is room: strangers are many and cheap.
+        chosen = [event for event, author in heads if state.standing(author)]
+        strangers = [event for event, author in heads if not state.standing(author)]
+        chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
+        if op.get("op") == ACCEPT and isinstance(op.get("ask"), str):
+            chosen.append(op["ask"])            # a yes comes after its request
+        refs.update(chosen)
         env = Envelope(
             channel=place.channel_id(), author=self.address, seq=len(mine) + 1,
             kind=EventKind.CONTROL, refs=tuple(sorted(refs)), inline=encode(op),

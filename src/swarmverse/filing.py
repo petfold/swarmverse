@@ -101,6 +101,7 @@ class Filed:
     links: dict[str, PlaceFounding] = field(default_factory=dict)
     unread: dict[str, tuple[str, ...]] = field(default_factory=dict)
     unmet: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    missing: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def find(self, *terms: str) -> list[str]:
         """The ids of the entities filed under all of `terms`, such as
@@ -268,6 +269,7 @@ def file(states: Iterable[State]) -> Filed:
     # root of a reader who read everything.
     unread: dict[str, tuple[str, ...]] = {}
     unmet: dict[str, tuple[str, ...]] = {}
+    missing: dict[str, tuple[str, ...]] = {}
     logs: dict[str, set[str]] = {}
     for channel in sorted(unfounded):
         state = unfounded[channel]
@@ -290,6 +292,10 @@ def file(states: Iterable[State]) -> Filed:
             logs.setdefault(f"log.{address}", set()).add(f"unread({here})")
         for request in state.unmet:
             logs.setdefault(f"request.{request}", set()).add(f"unread({here})")
+        if state.missing:
+            missing[place] = tuple(sorted(set(missing.get(place, ())) | set(state.missing)))
+        for event in state.missing:
+            logs.setdefault(f"event.{event}", set()).add(f"unread({here})")
         if not state.founded:
             facts[here].add(f"doubt({here})")
             continue
@@ -311,4 +317,5 @@ def file(states: Iterable[State]) -> Filed:
         dag.put(name, sorted(logs[name]))
     root: str = dag.commit()
     return Filed(dag=dag, root=root, nodes=nodes, links=links, unread=unread, unmet=unmet,
+                 missing=missing,
                  clashes=tuple(sorted(clashes, key=lambda c: (c.what, c.entity))))
