@@ -623,6 +623,11 @@ The rules as built:
   owner's owner, and so on.
 - **Nobody is made an owner without their signature.** A maker may name as
   owner only an entity that the maker acts for.
+- **One who acts and has no owner signs its own record.** Its maker is
+  its own key. Otherwise the maker could call it nobody's in one place
+  and its own in another, and there move it or destroy it: a reader of
+  both places would lose it from the first. A helper is made by its
+  owner's key and always names that owner.
 - **A role is standing consent.** Leaving does not end a role. A guest or a
   steward may come back, and bring things, without asking again. A
   visitor's role does not cover moving, so a visitor who has left asks

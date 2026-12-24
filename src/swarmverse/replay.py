@@ -496,6 +496,10 @@ def _make(state: State, env: Envelope, op: Op) -> str | None:
             return "the owner named may not own"
         if not state.acts_for(env.author, owner):
             return "the maker does not act for the owner named"
+    elif founding.acts and founding.key != founding.maker:
+        # Its maker could call it nobody's here and its own elsewhere, and
+        # so take it out of this place, or destroy it, from another.
+        return "one who acts and has no owner is made by its own key"
     if entity == state.place.place_id:
         if owner != state.place.owner:
             return "the place's founding record names another owner"

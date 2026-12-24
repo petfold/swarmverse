@@ -141,11 +141,11 @@ def test_at_most_one_owner_across_places() -> None:
 
 def test_no_owner_in_one_place_and_an_owner_in_another_is_a_clash_too() -> None:
     hall_scene = founded(HALL)
-    hall_scene.write(ALICE_KEY, HALL, events.make(REX, owner=A))
+    hall_scene.write(ALICE_KEY, HALL, events.make(ACME, owner=A))
     kitchen_scene = founded(KITCHEN)
-    kitchen_scene.write(ALICE_KEY, KITCHEN, events.make(REX))
+    kitchen_scene.write(ALICE_KEY, KITCHEN, events.make(ACME))
     both = file([hall_scene.replay(HALL), kitchen_scene.replay(KITCHEN)])
-    assert both.clashes == (Clash(TWO_OWNERS, REX.entity_id(), ("", A)),)
+    assert both.clashes == (Clash(TWO_OWNERS, ACME.entity_id(), ("", A)),)
 
 
 def test_places_that_agree_do_not_clash() -> None:
@@ -253,3 +253,30 @@ def test_whoever_leaves_takes_back_what_they_asked_for() -> None:
     state = scene.replay(HALL)
     assert kettle not in state.inside
     assert [refusal.reason for refusal in state.refusals] == ["no such request is waiting"]
+
+
+def test_one_who_acts_and_has_no_owner_is_made_by_its_own_key() -> None:
+    """Mallory writes the record of a stork that acts with a key of its own.
+    If she could make it known as nobody's in the hall, she could call it
+    hers in a place of her own, and there move it or destroy it: a reader
+    of both places would lose the stork from the hall. So one who has no
+    owner signs its own record, and nobody else can state an owner for it."""
+    from cast import CAROL_ADDRESS, MALLORY, MALLORY_ADDRESS, MALLORY_KEY
+
+    stork = Founding(maker=MALLORY_ADDRESS, name="stork", key=CAROL_ADDRESS,
+                     can=("move", "speak"))
+    scene = founded()
+    scene.write(MALLORY_KEY, HALL, events.make(stork))
+    state = scene.replay(HALL)
+    assert reasons(state) == ["one who acts and has no owner is made by its own key"]
+    assert stork.entity_id() not in state.known
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    scene.write(MALLORY_KEY, HALL, events.make(stork, owner=MALLORY.entity_id()))
+    state = scene.replay(HALL)
+    assert state.owner_of(stork.entity_id()) == MALLORY.entity_id()   # as her helper, it may
+    wild = Founding(maker=CAROL_ADDRESS, name="stork", key=CAROL_ADDRESS, can=("move",))
+    scene.write(CAROL_KEY, HALL, events.make(wild))
+    scene.write(MALLORY_KEY, HALL, events.make(wild, owner=MALLORY.entity_id()))
+    state = scene.replay(HALL)
+    assert state.owner_of(wild.entity_id()) is None
+    assert reasons(state)[1:] == ["only its maker's signature makes an entity known"]
