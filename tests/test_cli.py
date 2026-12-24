@@ -215,3 +215,102 @@ def test_leave_takes_a_request_back(run) -> None:  # type: ignore[no-untyped-def
     assert "waiting" not in ok(run, "look hall")
     code, text = run("leave hall kettle --as bob")
     assert code == 1 and "not in the place" in text
+
+
+# --- a home that strangers write into -------------------------------------------
+
+def _door_to_a_place_of_later_rules(run):  # type: ignore[no-untyped-def]
+    """Bob, a guest, hangs a door in the hall that leads to a garden which
+    follows a later version of the rules. Returns the garden's record."""
+    from swarmverse import events
+    from swarmverse.entity import Founding
+    from swarmverse.place import PlaceFounding
+
+    for line in ("person alice", "person bob", "place hall --as alice",
+                 "give hall bob guest --as alice", "thing door --as bob",
+                 "put door hall --at east=1m..2m --as bob", "thing bench --as alice",
+                 "put bench hall --as alice"):
+        ok(run, line)
+    world = World(run.home)
+    bob = world.entity("bob")
+    garden = PlaceFounding(place=Founding(maker=bob.maker, name="garden"),
+                           owner=bob.entity_id(), rules=2)
+    world.act("bob", "hall", events.link(world.entity("door").entity_id(), garden))
+    return garden
+
+
+def test_looking_writes_nothing_and_a_strange_door_does_not_break_the_home(run) -> None:  # type: ignore[no-untyped-def]
+    _door_to_a_place_of_later_rules(run)
+    assert "door leads to garden" in ok(run, "look hall")
+    assert "door leads to garden" in ok(run, "page hall")
+    assert sorted(path.name for path in (run.home / "places").iterdir()) == ["hall.json"]
+    assert ok(run, "where bench") == "bench is in hall"
+    code, text = run("go door --as alice")
+    assert code == 1 and "this version cannot read it" in text
+    assert sorted(path.name for path in (run.home / "places").iterdir()) == ["hall.json"]
+    assert ok(run, "where bench") == "bench is in hall"
+
+
+def test_a_home_that_holds_an_unreadable_place_still_works(run) -> None:  # type: ignore[no-untyped-def]
+    garden = _door_to_a_place_of_later_rules(run)
+    World(run.home)._save("places", "garden", garden.to_json())   # an older version did
+    assert ok(run, "where bench") == "bench is in hall"
+    code, text = run("look garden")
+    assert code == 1 and "cannot replay it" in text and "Traceback" not in text
+
+
+def test_a_new_place_does_not_overwrite_a_learned_one(run) -> None:  # type: ignore[no-untyped-def]
+    from swarmverse.entity import Founding
+    from swarmverse.place import PlaceFounding
+
+    ok(run, "person alice")
+    ok(run, "person bob")
+    world = World(run.home)
+    bob = world.entity("bob")
+    garden = PlaceFounding(place=Founding(maker=bob.maker, name="garden"),
+                           owner=bob.entity_id())
+    assert world.learn(garden) == "garden"
+    code, text = run("place garden --as alice")
+    assert code == 1 and "knows a garden already" in text
+    assert World(run.home).place("garden") == garden
+    other = PlaceFounding(place=Founding(maker=bob.maker, name="garden", can=("own",)),
+                          owner=bob.entity_id())
+    name = World(run.home).learn(other)
+    assert name == f"garden-{other.channel_id()[:8]}" and World(run.home).place(name) == other
+    assert World(run.home).learn(other) == name and World(run.home).learn(garden) == "garden"
+
+
+def test_the_log_says_no_to_an_event_that_its_author_did_not_sign(run) -> None:  # type: ignore[no-untyped-def]
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import address_of
+    from ucomm.store import envelope_to_record
+
+    from swarmverse import events
+
+    for line in ("person alice", "person bob", "person mallory", "place hall --as alice",
+                 "give hall bob guest --as alice"):
+        ok(run, line)
+    world = World(run.home)
+    hall = world.place("hall")
+    alice, mallory = (address_of(world.signer(name)) for name in ("alice", "mallory"))
+    stolen = next(env.sig for env in world.events("hall") if env.author == alice)
+    removal = events.remove(world.entity("bob").entity_id(), last=0)
+    forged = Envelope(channel=hall.channel_id(), author=alice, seq=9, kind=EventKind.CONTROL,
+                      refs=(), sig=stolen, inline=events.encode(removal))
+    store = world._store(mallory)
+    store.put(f"log/{hall.channel_id()}/{mallory}/{1:020d}", envelope_to_record(forged))
+    store.commit()
+    lines = ok(run, "log hall").splitlines()
+    assert lines[-1] == ("no   alice 9: remove bob, last 0   "
+                         "(not a signed event of this place)")
+    assert all(line.startswith("yes") for line in lines[:-1])
+    assert "removed" not in ok(run, "look hall")
+
+
+def test_a_mistake_gets_a_sentence_and_not_a_traceback(run) -> None:  # type: ignore[no-untyped-def]
+    house(run)
+    for line, why in (("root hall hall", "the same place is given twice"),
+                      ("put bench hall --at east=1m..2m,north=1m..2m,up=1m..2m,down=1m..2m "
+                       "--as alice", "one to three axes")):
+        code, text = run(line)
+        assert code == 1 and why in text and "Traceback" not in text, text

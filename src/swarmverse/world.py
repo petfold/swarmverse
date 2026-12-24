@@ -138,14 +138,30 @@ class World:
 
     def learn(self, place: PlaceFounding) -> str:
         """Keep the founding record of a place that somebody else founded,
-        for instance one that a door leads to. Returns the name it has here."""
+        for instance one that a door leads to. Returns the name it has here.
+        A place that this version cannot replay is not kept."""
+        name = self.called(place)
+        if name not in self.names("places"):
+            if not place.readable():
+                raise WorldError(
+                    f"{place.place.name} follows rules {place.rules} and was written for "
+                    f"registry {place.registry}; this version cannot read it")
+            self._save("places", name, place.to_json())
+        return name
+
+    def called(self, place: PlaceFounding) -> str:
+        """The name that `place` has in this home, or would get if the home
+        learned of it: its own name, with the first digits of its channel
+        added if another place or entity here has that name already."""
+        taken = set(self.names("places")) | set(self.names("entities"))
         for name in self.names("places"):
             if self.place(name) == place:
                 return name
-        name = place.place.name
-        if name in self.names("places") or name in self.names("entities"):
-            name = f"{name}-{place.channel_id()[:8]}"
-        self._save("places", name, place.to_json())
+        name, channel = place.place.name, place.channel_id()
+        digits = 0
+        while name in taken:
+            digits += 8
+            name = f"{place.place.name}-{channel[:digits]}"
         return name
 
     # --- acting ---------------------------------------------------------------
@@ -215,13 +231,13 @@ class World:
         """The names of the places, among those the home knows, that
         `name` is in. More than one means a clash (section 4.3)."""
         entity = self.entity(name).entity_id()
-        return [place for place in self.names("places") if entity in self.state(place).inside]
+        return [place for place in self._readable() if entity in self.state(place).inside]
 
     def through(self, door: str) -> tuple[str, str]:
         """The place that the door `door` is in, and the place it leads to,
         both by the names they have here."""
         entity = self.entity(door).entity_id()
-        for place in self.names("places"):
+        for place in self._readable():
             target = self.state(place).links.get(entity)
             if target is not None:
                 return place, self.learn(target)
@@ -271,8 +287,13 @@ class World:
             raise WorldError(str(exc)) from exc
         return founding
 
+    def _readable(self) -> list[str]:
+        """The places of this home that this version can replay."""
+        return [name for name in self.names("places") if self.place(name).readable()]
+
     def _free(self, name: str) -> None:
-        if (self.home / "entities" / f"{_checked_name(name)}.json").exists():
+        if any((self.home / kind / f"{_checked_name(name)}.json").exists()
+               for kind in ("entities", "places")):
             raise WorldError(f"this home knows a {name} already; choose another name")
 
     def _load(self, kind: str, name: str) -> Any:

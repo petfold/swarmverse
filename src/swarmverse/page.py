@@ -140,7 +140,7 @@ def _place(world: World, name: str, shown: Sequence[str]) -> list[str]:
     if state.links:
         out += ["<h3>Doors</h3>", '<ul class="plain">']
         for label, entity in named(list(state.links)):
-            target = world.learn(state.links[entity])
+            target = world.called(state.links[entity])
             there = (f'<a href="#{escape(target)}">{escape(target)}</a>' if target in shown
                      else escape(target))
             out.append(f"<li>{escape(label)} leads to {there}</li>")

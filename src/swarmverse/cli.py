@@ -22,6 +22,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from ucomm.envelope import Envelope
 from ucomm.log import merge_causal
 
 from . import events as ev
@@ -47,7 +48,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Refused as exc:
         print(f"swarmverse: not done: {exc}", file=sys.stderr)
         return 1
-    except WorldError as exc:
+    except (WorldError, ValueError) as exc:
+        # The package's own errors for a malformed place, event, position or
+        # record are ValueErrors: the message says what is wrong.
         print(f"swarmverse: {exc}", file=sys.stderr)
         return 1
     return 0
@@ -189,7 +192,7 @@ def _look(world: World, args: argparse.Namespace) -> str:
     lines += _table(rows)
     if state.links:
         lines += ["", "doors"]
-        lines += [f"  {name} leads to {world.learn(state.links[entity])}"
+        lines += [f"  {name} leads to {world.called(state.links[entity])}"
                   for name, entity in named(list(state.links))]
     if state.asks:
         lines += ["", "waiting to be let in"]
@@ -222,14 +225,30 @@ def _log(world: World, args: argparse.Namespace) -> str:
         if key is not None:
             authors.setdefault(key, name)
     lines = []
-    for env in merge_causal(world.events(args.place)):
+    counted = set(state.counted)
+    read = world.events(args.place)
+    # The replay left out what is not a signed event of this place. Those
+    # come last: they have no place in the order.
+    taken = [env for env in read if _hash(env) in counted or _hash(env) in refused]
+    left_out = [env for env in read if _hash(env) not in counted and _hash(env) not in refused]
+    for env in [*merge_causal(taken), *left_out]:
         op = ev.parse(env.inline)
-        who = authors.get(env.author, env.author[:8])
+        who = authors.get(env.author, str(env.author)[:8])
         said = _said(world, op) if op is not None else "something this version cannot read"
-        mark = "no " if env.event_hash() in refused else "yes"
-        why = f"   ({refused[env.event_hash()]})" if env.event_hash() in refused else ""
+        mark = "yes" if _hash(env) in counted else "no "
+        why = "" if _hash(env) in counted else (
+            f"   ({refused.get(_hash(env) or '', 'not a signed event of this place')})")
         lines.append(f"{mark}  {who} {env.seq}: {said}{why}")
     return "\n".join(lines) if lines else f"nothing has been written in {args.place}"
+
+
+def _hash(env: Envelope) -> str | None:
+    """The hash of an event, or None for one that has no bytes to hash."""
+    try:
+        digest: str = env.event_hash()
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return None
+    return digest
 
 
 def _root(world: World, args: argparse.Namespace) -> str:
