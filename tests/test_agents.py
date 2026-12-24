@@ -263,3 +263,9 @@ def test_an_agent_gets_no_signature_from_another_key_in_the_home(tmp_path) -> No
     assert [env for env in World(tmp_path).events("den") if env.author == alice] == []
     said = tool(server, "act", command=["thing", "stool"])["said"]
     assert said.startswith("stool is bob's")
+
+
+def test_a_malformed_request_for_the_tools_gets_an_error_and_not_a_fault() -> None:
+    _, server = served()
+    answer = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": []})
+    assert answer["error"]["code"] == -32602 and "result" not in answer

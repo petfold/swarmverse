@@ -126,7 +126,8 @@ class Server(MCPServer):  # type: ignore[misc]
         if message.get("method") == "tools/list":
             answer = super().handle(message)
             own = [RECORD] if self._act is None else [RECORD, self._act_tool()]
-            answer["result"]["tools"] = [*answer["result"]["tools"], *own]
+            if isinstance(answer, dict) and "result" in answer:   # not for a refused request
+                answer["result"]["tools"] = [*answer["result"]["tools"], *own]
             return answer
         if message.get("method") == "tools/call" and isinstance(params, dict):
             if params.get("name") == RECORD["name"]:
