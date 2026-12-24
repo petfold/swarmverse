@@ -100,9 +100,11 @@ state (§9).
 - [x] The founding record of an entity, and its id, which holds neither the
       owner nor the place (§5.5). The record also holds a name that the
       maker gives, which is Claude's addition.
-- [ ] A place as a ucomm channel. Its founding record names the owner, the
-      frame, the roles and OntoDAG's registry version (§7, §4.3). ucomm
-      needs a "place" profile for this.
+- [x] A place as a ucomm channel. Its founding record names the owner, the
+      frame, the roles and OntoDAG's registry version (§7.3, §4.3).
+- [ ] A "place" profile in ucomm. M1 does not wait for it: the channel
+      leaves the profile unset and carries the hash of the founding record
+      in its nonce (§7.3).
 - [ ] The events: make, ask to enter and accept, move, leave, remove, give
       and withdraw a role, destroy.
 - [ ] Replay: the channel's order, then the present facts, then an OntoDAG

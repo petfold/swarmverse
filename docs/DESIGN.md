@@ -426,6 +426,38 @@ removed object to its owner's "Lost and Found". Matrix had to add a guard
 against banned users who kept posting by pointing at older history, which
 is the reason for rule 5.
 
+### 7.3 The founding record of a place
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/place.py`).
+
+A place's founding record names five things:
+
+- **The place as an entity:** its own founding record (§5.5), which gives
+  its id. A place is an entity like any other, so it can be owned and can
+  stand inside a larger place.
+- **The owner,** by id.
+- **The frame:** none, when the place only contains, or local, with
+  positions in lengths along east, north and up. The Earth's frame comes
+  with the Earth layer.
+- **The roles** the place gives, from the three of rule 2.
+- **The version of OntoDAG's registry** the record was written for. A
+  reader on another major version refuses to replay the place, because
+  names may be spelt differently there (§4.3).
+
+The hash of this record goes into the nonce of the ucomm channel, so the
+channel's id is bound to all five. Another owner, frame or set of roles
+makes another channel. The place's id as an entity stays the same, because
+it comes from the place's own founding record alone.
+
+ucomm's list of profiles has no "place", so the channel leaves the profile
+unset. Any author may append to a log of their own in it, and what counts
+is settled when the logs are replayed.
+
+A position gives a range for each axis, such as east `1m..2m` and north
+`0m..1m`, and it may leave axes out. OntoDAG reads the ranges exactly and
+gives equal ranges one spelling. A single point is refused, because the
+width of a range is its precision (§4.2).
+
 ## 8. The real world
 
 **Decided:** the three words below (D11, D22). **Proposed:** the rest of
@@ -570,8 +602,9 @@ there.
   together. It takes ucomm from GitHub by commit until a ucomm with the new
   signing is released, and it cannot be released to PyPI itself before
   that.
-- ucomm's list of channel profiles has no "place". The check leaves the
-  profile unset.
+- ucomm's list of channel profiles has no "place". The check and the
+  package leave the profile unset, and the package binds the place's
+  founding record into the channel's id through the nonce (§7.3).
 - The rule that turns one of worldwatch's H3 cells into a rectangle.
 - Whether a person shows one key in every place, or a separate key in each
   so that their visits cannot be linked.
