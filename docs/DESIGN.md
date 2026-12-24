@@ -856,6 +856,15 @@ the same address. The page is a view; the state is the root it shows.
 Nothing is uploaded yet, and the page has not been tried in the Freedom
 browser.
 
+**A world for porthole.** `swarmverse porthole hall --out world.json`
+writes a place measured in metres in the shape that porthole reads
+(`src/swarmverse/porthole.py`): metres, x to the east, y up, z to the
+south. Each entity with an east and a north range becomes a box. Its
+height is its up range; without one it is drawn as a footprint a tenth of
+a metre thick, since the state does not say how tall it is. The visitor
+starts south of everything and looks north. The shape was read from
+porthole's loader; the file has not yet been loaded in porthole.
+
 ### 7.12 What the first version leaves out
 
 These are limits of what was built on 25 December 2026, not decisions.

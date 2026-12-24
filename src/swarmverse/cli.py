@@ -13,6 +13,7 @@ gives a default."""
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -269,6 +270,16 @@ def _page(world: World, args: argparse.Namespace) -> str:
     return f"wrote {args.out}"
 
 
+def _porthole(world: World, args: argparse.Namespace) -> str:
+    from .porthole import porthole_world
+
+    text = json.dumps(porthole_world(world, args.place), indent=2, sort_keys=True)
+    if args.out is None:
+        return text
+    Path(args.out).write_text(text + "\n", encoding="utf-8")
+    return f"wrote {args.out}"
+
+
 def _serve(world: World, args: argparse.Namespace) -> None:
     """Speak MCP on standard input and output until the input ends."""
     from .agents import Server
@@ -436,6 +447,10 @@ def _parser() -> argparse.ArgumentParser:
               signed=False)
     sub.add_argument("places", nargs="+", metavar="place")
     sub.add_argument("--out", metavar="FILE", help="write the page there, not to the screen")
+    sub = add("porthole", _porthole, "a place measured in metres as a world.json for "
+              "porthole, the 3D view", signed=False)
+    sub.add_argument("place")
+    sub.add_argument("--out", metavar="FILE", help="write the file there, not to the screen")
     return parser
 
 

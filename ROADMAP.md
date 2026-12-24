@@ -20,8 +20,9 @@ Last updated 25 December 2026.
 - [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
       an H3 cell to a rectangle are built in memory. The first Earth is
       Peter's to found.
-- [ ] **M4: in the browser.** A page can be written to a file. Nothing is
-      on Swarm or tried in the Freedom browser.
+- [ ] **M4: in the browser.** A page and a world file for porthole can be
+      written. Nothing is on Swarm, or tried in the Freedom browser or in
+      porthole.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
 
@@ -184,4 +185,6 @@ The steps follow D27.
       with no script, the same bytes for the same state (§7.11). Not yet
       on Swarm.
 - [ ] A page of the world in the Freedom browser.
+- [x] A place measured in metres written as porthole's `world.json`:
+      `swarmverse porthole` (§7.11). Not yet loaded in porthole.
 - [ ] porthole as the 3D view of a place that has a local frame.
