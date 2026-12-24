@@ -1,10 +1,11 @@
 """A place and its founding record (docs/DESIGN.md, sections 4.2, 4.3 and 7).
 
 A place is a ucomm channel. Its founding record names the place as an
-entity, its owner, its frame of reference, the roles it gives, and the
-version of OntoDAG's registry that its rules were written for. The channel's
-id is bound to that record, so a place cannot change its owner, its frame or
-its roles and stay the same channel.
+entity, its owner, its frame of reference, the roles it gives, the version
+of the world's rules it follows, and the version of OntoDAG's registry it
+was written for. The channel's id is bound to that record, so a place cannot
+change its owner, its frame, its roles or its rules and stay the same
+channel.
 
 ucomm has no "place" profile, so the channel leaves the profile unset and
 carries the hash of the founding record in the genesis nonce."""
@@ -49,9 +50,13 @@ ROLES: dict[str, frozenset[str]] = {
 NO_FRAME, LOCAL = "none", "local"
 AXES: dict[str, tuple[str, ...]] = {NO_FRAME: (), LOCAL: ("east", "north", "up")}
 
+# The version of the world's own rules: which events there are and when one
+# counts. A place names the version it was founded under, and keeps it.
+RULES = 1
+
 _REGISTRY = re.compile(r"[0-9]{1,6}\.[0-9]{1,6}")
 _RANGE = re.compile(r"[0-9A-Za-z./-]{1,64}")
-_FIELDS = ("place", "owner", "frame", "roles", "registry")
+_FIELDS = ("place", "owner", "frame", "roles", "rules", "registry")
 
 # One position: for each axis that is given, an exact range in OntoDAG's
 # canonical spelling, sorted by axis. A position names no frame: it is read
@@ -75,13 +80,15 @@ class PlaceFounding:
     `place` is the place as an entity: its own founding record, which gives
     its id. `owner` is the id of the entity that owns it. `frame` is "none"
     or "local". `roles` lists the roles this place gives, sorted, from
-    visitor, guest and steward. `registry` is the version of OntoDAG's
-    registry the record was written for (section 4.3)."""
+    visitor, guest and steward. `rules` is the version of the world's rules
+    the place follows, and `registry` the version of OntoDAG's registry the
+    record was written for (section 4.3)."""
 
     place: Founding
     owner: str
     frame: str = NO_FRAME
     roles: tuple[str, ...] = (GUEST, STEWARD, VISITOR)
+    rules: int = RULES
     registry: str = REGISTRY_VERSION
 
     def validate(self) -> None:
@@ -102,6 +109,8 @@ class PlaceFounding:
             raise PlaceError(f"roles must be a tuple of words from {', '.join(sorted(ROLES))}")
         if self.roles != tuple(sorted(set(self.roles))):
             raise PlaceError("roles must be sorted, each word once")
+        if isinstance(self.rules, bool) or not isinstance(self.rules, int) or self.rules < 1:
+            raise PlaceError("rules must be a version of the world's rules: 1 or more")
         if not isinstance(self.registry, str) or _REGISTRY.fullmatch(self.registry) is None:
             raise PlaceError("registry must be a version of OntoDAG's registry, such as 6.0")
 
@@ -141,10 +150,11 @@ class PlaceFounding:
         return AXES[self.frame]
 
     def readable(self) -> bool:
-        """Can this reader replay the place? A new major version of the
-        registry can change how names are spelled, so a place written for
-        another major version is refused, not guessed at."""
-        return bool(registry_compatible(self.registry))
+        """Can this reader replay the place? It must know the version of
+        the rules the place follows. And a new major version of the registry
+        can change how names are spelled, so a place written for another
+        major version is refused, not guessed at."""
+        return self.rules == RULES and bool(registry_compatible(self.registry))
 
     def position(self, at: object) -> Position:
         """The position that `at` spells in this place's frame, or
@@ -166,7 +176,7 @@ class PlaceFounding:
         """The record as plain JSON values."""
         self.validate()
         return {"place": self.place.to_json(), "owner": self.owner, "frame": self.frame,
-                "roles": list(self.roles), "registry": self.registry}
+                "roles": list(self.roles), "rules": self.rules, "registry": self.registry}
 
     @classmethod
     def from_json(cls, value: object) -> PlaceFounding:
@@ -182,7 +192,7 @@ class PlaceFounding:
         except FoundingError as exc:
             raise PlaceError(f"place: {exc}") from exc
         founding = cls(place=place, owner=value["owner"], frame=value["frame"],
-                       roles=tuple(roles), registry=value["registry"])
+                       roles=tuple(roles), rules=value["rules"], registry=value["registry"])
         founding.validate()
         return founding
 

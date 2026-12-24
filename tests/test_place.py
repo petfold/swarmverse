@@ -11,6 +11,7 @@ from ucomm.envelope import Membership, Privacy, WritePolicy
 from swarmverse.entity import Founding
 from swarmverse.place import (
     ROLES,
+    RULES,
     PlaceError,
     PlaceFounding,
     PositionError,
@@ -25,12 +26,12 @@ HALL = PlaceFounding(place=Founding(maker=ALICE, name="hall"), owner=PERSON.enti
 YARD = PlaceFounding(place=Founding(maker=ALICE, name="yard"), owner=PERSON.entity_id())
 
 
-def test_the_record_names_owner_frame_roles_and_registry() -> None:
+def test_the_record_names_owner_frame_roles_rules_and_registry() -> None:
     assert [field.name for field in dataclasses.fields(PlaceFounding)] == [
-        "place", "owner", "frame", "roles", "registry",
+        "place", "owner", "frame", "roles", "rules", "registry",
     ]
     assert HALL.roles == ("guest", "steward", "visitor")
-    assert HALL.registry == REGISTRY_VERSION
+    assert (HALL.rules, HALL.registry) == (RULES, REGISTRY_VERSION)
     assert (HALL.axes, YARD.axes) == (("east", "north", "up"), ())
 
 
@@ -45,10 +46,10 @@ def test_the_ids_are_pinned() -> None:
     """These end up inside every event of the place (section 4.4)."""
     assert HALL.place_id == "11f3f1dbbdfd3047c961790a6a86efd76ba546a1f5fac90c48d99e2a23ea33c6"
     assert HALL.place_hash() == (
-        "1318f85d08e3365c0c3e54507953b869623ae5372510d58b4a6968c40f46d1b7"
+        "4beb4dc0be2d0f3ca3be564c6baed8cc27e37bb8cceb6964d70e173d3564765c"
     )
     assert HALL.channel_id() == (
-        "8a3eac55f6b9ab0c9878e7a39fdf8efc84f1fba8af9b124f4d0d25d4774ee873"
+        "0235371e61b82c25d26a18ae505e09ce0663132b349c17b58b6f98930b4cf5a1"
     )
 
 
@@ -66,6 +67,7 @@ def test_the_place_is_an_entity_whose_id_holds_no_owner() -> None:
     {"roles": ("guest",)},
     {"roles": ()},
     {"registry": "6.1"},
+    {"rules": 2},
     {"place": Founding(maker=ALICE, name="hall-2")},
 ])
 def test_every_field_is_bound_into_the_channel(change: dict[str, object]) -> None:
@@ -97,6 +99,10 @@ def test_the_channel_is_public_and_open_to_any_author() -> None:
     {"registry": "6"},
     {"registry": "six"},
     {"registry": 6.0},
+    {"rules": 0},
+    {"rules": "1"},
+    {"rules": True},
+    {"rules": 1.0},
     {"place": None},
     {"place": Founding(maker=ALICE, name="Hall")},
 ])
@@ -128,6 +134,13 @@ def test_json_from_a_stranger_is_checked(change: dict[str, object]) -> None:
         PlaceFounding.from_json({**HALL.to_json(), **change})
     with pytest.raises(PlaceError):
         PlaceFounding.from_json([HALL.to_json()])
+
+
+def test_a_place_under_rules_this_reader_does_not_know_is_not_readable() -> None:
+    assert HALL.readable()
+    later = dataclasses.replace(HALL, rules=RULES + 1)
+    later.validate()                     # well formed, and not for this reader
+    assert not later.readable()
 
 
 def test_a_place_written_for_another_major_registry_is_not_readable() -> None:

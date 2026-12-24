@@ -430,7 +430,7 @@ is the reason for rule 5.
 
 **Proposed.** Built on 25 December 2026 (`src/swarmverse/place.py`).
 
-A place's founding record names five things:
+A place's founding record names six things:
 
 - **The place as an entity:** its own founding record (§5.5), which gives
   its id. A place is an entity like any other, so it can be owned and can
@@ -440,12 +440,17 @@ A place's founding record names five things:
   positions in lengths along east, north and up. The Earth's frame comes
   with the Earth layer.
 - **The roles** the place gives, from the three of rule 2.
+- **The version of the world's rules** the place follows: which events
+  there are, and when one counts. It is 1. A place keeps the version it was
+  founded under, and a reader that does not know that version refuses to
+  replay the place. Otherwise an old reader would skip the events it does
+  not know and reach another state without noticing.
 - **The version of OntoDAG's registry** the record was written for. A
   reader on another major version refuses to replay the place, because
   names may be spelt differently there (§4.3).
 
 The hash of this record goes into the nonce of the ucomm channel, so the
-channel's id is bound to all five. Another owner, frame or set of roles
+channel's id is bound to all six. Another owner, frame or set of roles
 makes another channel. The place's id as an entity stays the same, because
 it comes from the place's own founding record alone.
 
