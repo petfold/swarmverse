@@ -26,6 +26,8 @@ until 24 December 2026.
 
 ## What is here
 
+- [docs/MOTIVATION.md](docs/MOTIVATION.md): why we build it, with
+  examples of what it could be used for.
 - [docs/DESIGN.md](docs/DESIGN.md): the design so far. It marks what is
   decided, what is proposed and what is open.
 - [ROADMAP.md](ROADMAP.md): the steps, with tick boxes.
