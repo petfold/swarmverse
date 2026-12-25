@@ -22,8 +22,8 @@ Last updated 25 December 2026.
       an H3 cell to a rectangle are built in memory. The first Earth is
       Peter's to found.
 - [ ] **M4: in the browser.** A page and a world file for porthole can be
-      written. Nothing is on Swarm, or tried in the Freedom browser or in
-      porthole.
+      written, and porthole's loader reads the file. Nothing is on Swarm,
+      tried in the Freedom browser, or shown by porthole.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
 
