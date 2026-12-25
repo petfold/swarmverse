@@ -435,3 +435,38 @@ def test_a_removal_falls_on_a_helpers_key_once_the_key_signs_for_the_helper() ->
     assert reasons(state) == ["signed after the owner's removal"]
     assert state.bars == {CAROL_ADDRESS: [(0, None)]} and state.asks == {}
     assert state.out == {CAROL_ADDRESS}
+
+
+def test_the_removal_of_one_who_acts_always_names_a_number() -> None:
+    """Rex's key has signed nothing for Rex, so his removal bars no key.
+    It names a number all the same. Without one it would count now and
+    stop counting once Rex's key signed for him, and Rex would be back."""
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(REX, owner=B))
+    asked = scene.write(BOB_KEY, HALL, events.ask(REX.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="visitor"))
+    scene.write(ALICE_KEY, HALL, events.remove(REX.entity_id()))
+    state = scene.replay(HALL)
+    assert reasons(state) == [
+        "the removal of one who acts names the last of its events that counts"]
+    assert REX.entity_id() in state.inside and state.roles[REX.entity_id()] == "visitor"
+
+
+def test_one_who_left_and_kept_a_role_can_still_be_removed() -> None:
+    """Bob takes his helper Rex out of the hall. Leaving does not end a
+    role, so Rex could come back without asking. Alice removes Rex, who
+    is not inside: the role goes."""
+    scene = with_bob()
+    scene.write(BOB_KEY, HALL, events.make(REX, owner=B))
+    asked = scene.write(BOB_KEY, HALL, events.ask(REX.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    scene.write(BOB_KEY, HALL, events.leave(REX.entity_id()))
+    state = scene.replay(HALL)
+    assert REX.entity_id() not in state.inside and state.roles[REX.entity_id()] == "guest"
+    assert REX.entity_id() not in state.proven
+    scene.write(ALICE_KEY, HALL, events.remove(REX.entity_id(), last=0))
+    state = scene.replay(HALL)
+    assert REX.entity_id() not in state.roles and reasons(state) == []
+    scene.write(ALICE_KEY, HALL, events.remove(KETTLE_ID))
+    scene.write(ALICE_KEY, HALL, events.remove(KETTLE_ID))            # no longer inside
+    assert reasons(scene.replay(HALL)) == ["this entity is not in the place"]

@@ -995,14 +995,24 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
     record = state.records.get(entity)
     if record is None:
         return "this entity is not known here"
+    key = record.key
+    if not record.acts:
+        if last is not None:
+            return "a thing signs nothing, so its removal names no event"
+    elif last is None or key is None:
+        # Also for one whose key has not signed for it yet. Otherwise the
+        # removal would count now and stop counting once the key signed.
+        return "the removal of one who acts names the last of its events that counts"
     if not record.acts or entity not in state.proven:
         # A thing. Or one whose record names a key that has never signed
         # for it: its maker may have borrowed the key of somebody else, who
         # must not be shut out for it. It goes as a thing goes. If the key
         # signs for it later, the removal falls on the key after all.
-        if last is not None and not record.acts:
-            return "a thing signs nothing, so its removal names no event"
-        if entity not in state.inside:
+        # One who acts may hold a role, or wait for one, without being
+        # inside: the removal ends that too.
+        waits = any(ask.entity == entity for ask in state.asks.values())
+        if entity not in state.inside and not (
+                record.acts and (entity in state.roles or waits)):
             return "this entity is not in the place"
         if state.landbound(entity):
             return "a thing with no owner of its own has no home to go to"
@@ -1010,8 +1020,7 @@ def _remove(state: State, env: Envelope, op: Op) -> str | None:
         state.roles.pop(entity, None)
         _forget_asks(state, entity)
         return None
-    key = record.key
-    if last is None or key is None:
+    if key is None:                              # one who acts has a key: checked above
         return "the removal of one who acts names the last of its events that counts"
     if key == state.owner_key:
         return "the owner of the place is not removed from it"

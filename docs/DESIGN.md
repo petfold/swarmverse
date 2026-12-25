@@ -790,7 +790,9 @@ steward goes on giving out roles.
   whatever that key signs that the owner had not read, so the key cannot
   go on using the role by pointing at older history. If the key signs for
   the entity later, the removal falls on the key from then on, as far
-  back as the owner named.
+  back as the owner named. So the removal of one who acts always names a
+  number, proven or not. And it ends a role that the entity holds from
+  outside the place, or a request that waits for it.
 - **It is read from the owner's log alone.** That log is one chain, so the
   owner's removals have one order. Which events are shut out follows from
   that log and from what points at what. It does not depend on where the
