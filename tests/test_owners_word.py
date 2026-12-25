@@ -170,3 +170,37 @@ def test_whatever_one_who_lost_a_role_signs_adds_nothing() -> None:
         assert all(state.inside[entity] == honest.inside[entity] for entity in state.inside)
         if not forked:
             assert state.roles == honest.roles
+
+
+def test_a_helper_whose_key_never_signed_for_it_cannot_dodge_its_removal() -> None:
+    """Bob asks for his helper, and Alice makes it a steward. The helper's
+    key gives Mallory a role and signs nothing for the helper itself, so a
+    removal takes the helper out as a thing and bars no key (section 7.7).
+    Alice removes it. The helper's key then raises Mallory's role in an
+    event that points only at older history. That event comes after the
+    removal all the same, and finds no role to use."""
+    from cast import CAROL_ADDRESS
+
+    from swarmverse.entity import Founding
+
+    helper = Founding(maker=BOB_ADDRESS, name="helper", key=CAROL_ADDRESS,
+                      can=("admit", "move", "speak"))
+    scene = founded()
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    scene.write(BOB_KEY, HALL, events.make(helper, owner=B))
+    asked = scene.write(BOB_KEY, HALL, events.ask(helper.entity_id()))
+    yes = scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="steward"))
+    first = scene.write(CAROL_KEY, HALL, events.give(M, "visitor"))
+    scene.write(ALICE_KEY, HALL, events.remove(helper.entity_id(), last=1))
+    honest = scene.replay(HALL)
+    assert helper.entity_id() not in honest.proven and honest.bars == {}
+    assert honest.roles == {B: "guest", M: "visitor"} and reasons(honest) == []
+    late = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=CAROL_ADDRESS, seq=2, kind=EventKind.CONTROL,
+        refs=tuple(sorted((first.event_hash(), yes.event_hash()))),
+        inline=events.encode(events.give(M, "guest"))), CAROL_KEY)
+    state = replay(HALL, [*scene.events(HALL), late])
+    assert state.roles == honest.roles and reasons(state) == [NO_ROLE]

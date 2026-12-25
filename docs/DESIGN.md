@@ -783,9 +783,14 @@ steward goes on giving out roles.
   names Bob's key must not get Bob shut out, and a statue that names the
   owner's key must not become impossible to remove. So an entity counts as
   acting with its key only once that key has signed for it as its own: its
-  making, a request, a move, a leaving or a door. Until then a removal
-  takes it out as it takes out a thing. If the key signs for it later, the
-  removal falls on the key from then on, as far back as the owner named.
+  making, a request, a move or a door. A leaving is no such sign: Bob may
+  take the gnome out without making it his. Until the key has signed, a
+  removal takes the entity out as it takes out a thing and bars no key.
+  Like the owner's word on a role (§7.5), such a removal comes before
+  whatever that key signs that the owner had not read, so the key cannot
+  go on using the role by pointing at older history. If the key signs for
+  the entity later, the removal falls on the key from then on, as far
+  back as the owner named.
 - **It is read from the owner's log alone.** That log is one chain, so the
   owner's removals have one order. Which events are shut out follows from
   that log and from what points at what. It does not depend on where the

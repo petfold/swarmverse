@@ -299,13 +299,11 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     if late:
         unbroken, stopped = _unbroken([env for env in ordered if env.event_hash() not in late])
     state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
-    waits = _owners_word_first(place, ordered, ops, unbroken, state.records)
-    if waits:
-        ordered = in_order(ordered, waits)
-    state.order = [env.event_hash() for env in ordered]
     # A record names a key; only the key's own signature shows that its
     # holder agreed. It agrees by signing for the entity as its own: its
-    # making, a request, a move, a leaving or a door.
+    # making, a request, a move or a door. Not a leaving, which gains
+    # nothing: whoever finds their key named by a stranger's gnome may
+    # take the gnome out without making it their own.
     for env in ordered:
         said = ops[env.event_hash()]
         if said is None or said["op"] not in _OWN_WORD or env.event_hash() not in unbroken:
@@ -315,6 +313,10 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         named_record = state.records.get(named)
         if named_record is not None and named_record.key == env.author:
             state.proven.add(named)
+    waits = _owners_word_first(place, ordered, ops, unbroken, state.records, state.proven)
+    if waits:
+        ordered = in_order(ordered, waits)
+    state.order = [env.event_hash() for env in ordered]
     state.bars = _bars(place, ordered, ops, unbroken, state.records, state.proven)
     # An event whose whole past is at hand has one place in the order,
     # whoever merges. The merge puts an event after all it points at, so
@@ -529,7 +531,8 @@ def _late_twins(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op
 
 def _owners_word_first(place: PlaceFounding, events: list[Envelope],
                        ops: dict[str, Op | None], unbroken: set[str],
-                       records: dict[str, Founding]) -> dict[str, set[str]]:
+                       records: dict[str, Founding], proven: set[str],
+                       ) -> dict[str, set[str]]:
     """Rule 2 against backdating: for each word of the owner's about a
     role, the event that comes after it although it does not point at it.
 
@@ -541,6 +544,11 @@ def _owners_word_first(place: PlaceFounding, events: list[Envelope],
     before every event of that entity's key which the owner had not read
     when giving it. The events that the owner had read are those in the
     word's past.
+
+    The same goes for the removal of one whose key has never signed for
+    it. Such a removal bars no key (rule 5 falls on a proven key alone),
+    so without this the key could go on using the role that the entity
+    held, by pointing at older history.
 
     A key's log is one chain, so it is enough to make the first unread
     event wait. The owner's log is one chain too, and each word's past
@@ -565,6 +573,8 @@ def _owners_word_first(place: PlaceFounding, events: list[Envelope],
         op = ops[word.event_hash()]
         entity: str | None = None
         if op is not None and op["op"] in (ev.GIVE, ev.WITHDRAW):
+            entity = op["entity"]
+        elif op is not None and op["op"] == ev.REMOVE and op["entity"] not in proven:
             entity = op["entity"]
         elif op is not None and op["op"] == ev.ACCEPT:
             asked = ops.get(op["ask"])
@@ -613,7 +623,7 @@ def last_of(events: Iterable[Envelope], key: str) -> int:
     return max((env.seq for env in mine if env.event_hash() in unbroken), default=0)
 
 
-_OWN_WORD = (ev.MAKE, ev.ASK, ev.MOVE, ev.LEAVE, ev.LINK)
+_OWN_WORD = (ev.MAKE, ev.ASK, ev.MOVE, ev.LINK)
 
 
 def _bars(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | None],
