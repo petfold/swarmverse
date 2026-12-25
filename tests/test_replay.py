@@ -571,3 +571,28 @@ def test_one_event_of_a_strangers_cannot_stop_the_replay() -> None:
     state = replay(HALL, [*honest, *strange])
     assert [refusal.reason for refusal in state.refusals] == [
         "not an event that this version of the rules knows"]
+
+
+def test_the_order_is_ucomms_order_event_for_event() -> None:
+    """The replay orders events itself, in one pass. It must give ucomm's
+    order exactly, for any events: chains, forks, loose ends, events given
+    twice and events that point at ones that are not there."""
+    from ucomm.log import merge_causal
+
+    from swarmverse.replay import in_order
+
+    rng = random.Random(20261225)
+    for _ in range(300):
+        made: list[Envelope] = []
+        for number in range(rng.randint(0, 40)):
+            some = rng.sample(made, min(len(made), rng.randint(0, 4)))
+            refs = {env.event_hash() for env in some}
+            if rng.random() < 0.2:
+                refs.add(f"{rng.getrandbits(256):064x}")          # not among the events
+            made.append(Envelope(channel="c", author=f"a{rng.randint(0, 3)}", seq=number + 1,
+                                 kind=EventKind.CONTROL, refs=tuple(sorted(refs)),
+                                 inline=bytes([number])))
+        given = made + rng.sample(made, len(made) // 3)           # some twice
+        rng.shuffle(given)
+        kept = [env for env in given if rng.random() < 0.9]       # some not at all
+        assert in_order(kept) == merge_causal(kept)

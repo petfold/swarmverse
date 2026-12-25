@@ -16,7 +16,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from ucomm.envelope import Envelope, EventKind
-from ucomm.log import merge_causal
 from ucomm.signing import verify_envelope
 
 from . import events as ev
@@ -283,7 +282,7 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         )
     channel = place.channel_id()
     mine = [env for env in events if _belongs(env, channel)]
-    ordered: list[Envelope] = merge_causal(mine)
+    ordered = in_order(mine)
     unbroken, stopped = _unbroken(ordered)
     ops = {env.event_hash(): ev.parse(env.inline) for env in ordered}
     authors = {env.event_hash(): env.author for env in ordered}
@@ -364,6 +363,42 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     pointed_at = {ref for event in sound for ref in refs[event]}
     state.heads = [(event, authors[event]) for event in sound if event not in pointed_at]
     return state
+
+
+def in_order(events: Iterable[Envelope]) -> list[Envelope]:
+    """`events` in the one order of the channel: ucomm's `merge_causal`,
+    event for event. Each event comes after all it points at; those that
+    are ready together come in the order of their hashes; an event given
+    twice comes once.
+
+    ucomm looks through every remaining event for each such round, which
+    takes four seconds for a stranger's chain of four thousand. This walks
+    each pointer once. `tests/test_replay.py` holds the two to one answer."""
+    by_hash: dict[str, Envelope] = {}
+    for env in events:
+        by_hash.setdefault(env.event_hash(), env)
+    waits: dict[str, int] = {}
+    pointed_at_by: dict[str, list[str]] = {}
+    for event, env in by_hash.items():
+        held = {ref for ref in env.refs if ref in by_hash}
+        waits[event] = len(held)
+        for ref in held:
+            pointed_at_by.setdefault(ref, []).append(event)
+    ready = [event for event, count in waits.items() if count == 0]
+    ordered: list[Envelope] = []
+    while ready:
+        ready.sort()
+        following: list[str] = []
+        for event in ready:
+            ordered.append(by_hash[event])
+            for later in pointed_at_by.get(event, ()):
+                waits[later] -= 1
+                if waits[later] == 0:
+                    following.append(later)
+        ready = following
+    if len(ordered) != len(by_hash):
+        raise ValueError("the events point at each other in a circle")
+    return ordered
 
 
 def _belongs(env: Envelope, channel: str) -> bool:

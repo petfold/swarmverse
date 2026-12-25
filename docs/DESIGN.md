@@ -598,7 +598,11 @@ A reader works out a place in four steps.
    A missing event is another matter: the later ones wait for it (§9).
 3. **One order.** ucomm's rule merges the logs. An event comes after
    everything it points at, and events that do not know of each other are
-   put in order by their hashes.
+   put in order by their hashes. The package works out this order itself
+   and follows each pointer once. ucomm's own function looks through all
+   the remaining events for each step, and a stranger's chain of four
+   thousand events kept it busy for four seconds. A test holds the two to
+   the same answer, event for event.
 4. **The rules.** The reader applies the events in that order. Each one
    counts or is refused, and the reader keeps the reason for each refusal.
 

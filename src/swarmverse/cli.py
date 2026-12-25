@@ -23,12 +23,12 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from ucomm.envelope import Envelope
-from ucomm.log import merge_causal
 
 from . import events as ev
 from .cells import cell_rectangle
 from .entity import VERBS, Founding
 from .place import AXES, EARTH, ROLES, PositionError
+from .replay import in_order
 from .spelling import spot as _spot
 from .world import Refused, World, WorldError
 
@@ -231,7 +231,7 @@ def _log(world: World, args: argparse.Namespace) -> str:
     # come last: they have no place in the order.
     taken = [env for env in read if _hash(env) in counted or _hash(env) in refused]
     left_out = [env for env in read if _hash(env) not in counted and _hash(env) not in refused]
-    for env in [*merge_causal(taken), *left_out]:
+    for env in [*in_order(taken), *left_out]:
         op = ev.parse(env.inline)
         who = authors.get(env.author, str(env.author)[:8])
         said = _said(world, op) if op is not None else "something this version cannot read"
