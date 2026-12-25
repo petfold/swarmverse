@@ -10,8 +10,7 @@ views of that state, and they come later.
 on one machine, with nothing on a network (M1 in the roadmap): places,
 owners, roles, removal, doors, a command line for people and MCP tools for
 AI agents. Places can lie over the Earth, and plots there share no ground.
-Nothing is on Swarm yet. The project was called metaswarm until 24 December
-2026.
+Nothing is on Swarm yet.
 
 ## The idea in brief
 
