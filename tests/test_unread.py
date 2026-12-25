@@ -352,3 +352,32 @@ def test_a_loose_end_counts_once_its_author_matters() -> None:
     assert state.roles[MALLORY.entity_id()] == "guest"
     assert state.missing == {"ab" * 32: {ALICE_ADDRESS, MALLORY_ADDRESS}}
     assert not state.settled
+
+
+def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> None:
+    """Bob, a guest, signs a move that points at an event which does not
+    exist. No reader can ever read it, so the hall would stay unsettled
+    for good. A removal that accepts Bob's events up to the newest leaves
+    it so. One that names the event before the move takes the move back,
+    and the hall is settled again."""
+    kettle = KETTLE.entity_id()
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(BOB.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    made = scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
+    ghost = "ab" * 32
+    move = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=BOB_ADDRESS, seq=4, kind=EventKind.CONTROL,
+        refs=tuple(sorted((made.event_hash(), ghost))),
+        inline=events.encode(events.move(kettle, at=SPOT))), BOB_KEY)
+    read = [*scene.events(HALL), move]
+    state = replay(HALL, read)
+    assert not state.settled and state.missing == {ghost: {BOB_ADDRESS}}
+    assert kettle in state.inside and state.in_doubt(kettle)
+    alice = scene.author(ALICE_KEY)
+    kept = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=4), read)])
+    assert not kept.settled and kept.missing == {ghost: {BOB_ADDRESS}}
+    cut = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=3), read)])
+    assert cut.settled and cut.missing == {} and kettle not in cut.inside
+    assert [refusal.event for refusal in cut.refusals] == [move.event_hash()]

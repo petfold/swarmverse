@@ -872,7 +872,8 @@ act from this machine. One command is one signed event, or a view:
   (§7.8), so the command checks that the entry would count before anybody
   leaves. Nobody is left outside both rooms.
 - **A removal names the last event of the one removed that stands in an
-  unbroken log** at this home (§7.7).
+  unbroken log** at this home (§7.7). With `--last N` the owner names an
+  earlier one, and so also takes back what the removed one did after it.
 - **The keys are plain files.** That is enough for trying the world out,
   and it is said in the help text. Keys held safely, for instance by the
   Freedom browser, come with M4.
@@ -1113,7 +1114,11 @@ puts it after. So the first reader is not settled: the store files the
 unread event's hash under `unread(<place>)`, and what Bob signs for is in
 doubt. This counts only behind the events of those who matter in the
 place, or did when the event fell. A stranger who points at nothing stirs
-up no doubt.
+up no doubt. A guest who points at an event that does not exist does: no
+reader can ever read it, and the place would stay unsettled for good. The
+owner's removal ends that, if it names the event before as the last it
+accepts (`swarmverse remove hall bob --last 3`). The pointing event and
+all that Bob signed after it then count for nothing.
 
 **What an honest event points at.** The author's own event before it;
 the newest events that count and whose whole past the author has read,

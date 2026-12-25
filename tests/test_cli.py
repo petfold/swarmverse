@@ -314,3 +314,21 @@ def test_a_mistake_gets_a_sentence_and_not_a_traceback(run) -> None:  # type: ig
                        "--as alice", "one to three axes")):
         code, text = run(line)
         assert code == 1 and why in text and "Traceback" not in text, text
+
+
+def test_a_removal_can_name_an_earlier_event_as_the_last_that_counts(run) -> None:  # type: ignore[no-untyped-def]
+    """Alice sends Bob out and accepts his events only up to the second.
+    What he did after it is taken back: the log shows it as not counting."""
+    house(run)
+    ok(run, "give hall bob guest --as alice")
+    ok(run, "put bob hall --as bob")
+    ok(run, "put kettle hall --as bob")
+    assert ok(run, "remove hall bob --last 2 --as alice").startswith("bob is removed from hall")
+    assert ok(run, "log hall").splitlines()[-4:] == [
+        "yes  bob 2: move bob",
+        "no   bob 3: make kettle, bob's   (signed after the owner's removal)",
+        "no   bob 4: move kettle   (signed after the owner's removal)",
+        "yes  alice 9: remove bob, last 2",
+    ]
+    assert run("remove hall bench --last 1 --as alice") == (
+        1, "swarmverse: not done: a thing signs nothing, so its removal names no event")

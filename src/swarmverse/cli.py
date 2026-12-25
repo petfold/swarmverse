@@ -134,7 +134,8 @@ def _leave(world: World, args: argparse.Namespace) -> str:
 
 def _remove(world: World, args: argparse.Namespace) -> str:
     before = world.state(args.place)
-    state = world.act(_who(args), args.place, world.removal(args.place, args.entity))
+    state = world.act(_who(args), args.place,
+                      world.removal(args.place, args.entity, args.last))
     gone = sorted(world.name_of(entity) for entity in set(before.inside) - set(state.inside))
     return f"{args.entity} is removed from {args.place}" + (
         f"; out went {', '.join(gone)}" if gone else "")
@@ -477,6 +478,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = add("remove", _remove, "send an entity out of one's place")
     sub.add_argument("place")
     sub.add_argument("entity")
+    sub.add_argument("--last", type=int, metavar="N",
+                     help="the last of their events that still counts, as `log` numbers "
+                          "them (default: the last one read)")
     sub = add("destroy", _destroy, "destroy an entity of one's own")
     sub.add_argument("place")
     sub.add_argument("entity")

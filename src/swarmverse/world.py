@@ -226,13 +226,14 @@ class World:
         raise WorldError(f"only its maker can make {name} known in {place}, "
                          f"and this home does not hold the maker's key")
 
-    def removal(self, place: str, name: str) -> Op:
+    def removal(self, place: str, name: str, last: int | None = None) -> Op:
         """The event with which the owner of `place` removes `name`. For one
-        who acts it names the last of their events that stands in an
-        unbroken log at this home."""
+        who acts it names the last of their events that the owner accepts:
+        `last`, or else the last that stands in an unbroken log at this
+        home. A lower number also takes back what they did after it."""
         founding = self.entity(name)
-        if founding.key is None:
-            return ev.remove(founding.entity_id())
+        if founding.key is None or last is not None:
+            return ev.remove(founding.entity_id(), last=last)
         return ev.remove(founding.entity_id(), last=last_of(self.events(place), founding.key))
 
     def where(self, name: str) -> list[str]:
