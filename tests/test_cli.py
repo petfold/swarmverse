@@ -332,3 +332,37 @@ def test_a_removal_can_name_an_earlier_event_as_the_last_that_counts(run) -> Non
     ]
     assert run("remove hall bench --last 1 --as alice") == (
         1, "swarmverse: not done: a thing signs nothing, so its removal names no event")
+
+
+def test_look_says_when_a_place_is_not_settled_and_a_removal_can_cut_the_cause_off(  # type: ignore[no-untyped-def]
+        run, tmp_path) -> None:
+    """Bob signs, by hand, a move that points at an event which does not
+    exist. `look` says that the hall is not settled and whose event is at
+    fault. Alice removes Bob and accepts his events only up to the one
+    before: the hall is settled again."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import address_of, sign_envelope
+
+    from swarmverse import events as ev
+    from swarmverse.author import Author
+
+    house(run)
+    ok(run, "give hall bob guest --as alice")
+    ok(run, "put kettle hall --as bob")
+    assert "not settled" not in ok(run, "look hall")
+    world = World(tmp_path)
+    signer = world.signer("bob")
+    hall = world.place("hall")
+    mine = [env for env in world.events("hall") if env.author == address_of(signer)]
+    ghost = "ab" * 32
+    move = sign_envelope(Envelope(
+        channel=hall.channel_id(), author=address_of(signer), seq=len(mine) + 1,
+        kind=EventKind.CONTROL, refs=tuple(sorted((mine[-1].event_hash(), ghost))),
+        inline=ev.encode(ev.leave(world.entity("kettle").entity_id()))), signer)
+    Author(signer, world._store(address_of(signer))).keep(move)
+    look = ok(run, "look hall")
+    assert look.splitlines()[-2:] == [
+        "not settled: this home has not read everything",
+        "  an event that bob pointed at was not read: abababab"]
+    ok(run, f"remove hall bob --last {len(mine)} --as alice")
+    assert "not settled" not in ok(run, "look hall")

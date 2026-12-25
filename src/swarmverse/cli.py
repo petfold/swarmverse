@@ -213,6 +213,20 @@ def _look(world: World, args: argparse.Namespace) -> str:
     if home:
         lines += ["", "known here and at home"]
         lines += [f"  {name} ({owner}'s)" for name, owner in home]
+    if not state.settled:
+        holders: dict[str, str] = {}
+        for name in world.names("entities"):
+            key = world.entity(name).key
+            if key is not None:
+                holders.setdefault(key, name)
+        lines += ["", "not settled: this home has not read everything"]
+        for event, keys in sorted(state.missing.items()):
+            who = ", ".join(sorted(holders.get(key, key[:8]) for key in keys))
+            lines.append(f"  an event that {who} pointed at was not read: {event[:8]}")
+        lines += [f"  a request that was answered was not read: {request[:8]}"
+                  for request in sorted(state.unmet)]
+        lines += [f"  the log of {holders.get(key, key[:8])} was not read to the end"
+                  for key in sorted(state.doubted())]
     return "\n".join(lines)
 
 

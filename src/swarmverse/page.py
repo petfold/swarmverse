@@ -164,7 +164,8 @@ def _place(world: World, name: str, shown: Sequence[str]) -> list[str]:
         logs = ", ".join(sorted(state.doubted())) or "none named"
         out.append(f'<p class="note">Not settled: this reader has not read everything. '
                    f"Logs not read to the end: <code>{escape(logs)}</code>. Accepted "
-                   f"requests not read: {len(state.unmet)}.</p>")
+                   f"requests not read: {len(state.unmet)}. Events pointed at and not "
+                   f"read: {len(state.missing)}.</p>")
     out.append("</section>")
     return out
 

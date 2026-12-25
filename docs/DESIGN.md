@@ -883,6 +883,8 @@ act from this machine. One command is one signed event, or a view:
 The text view shows names, positions as people write them (`3m..3.5m`,
 where the store keeps `3m..7/2m`), who is inside and with what role,
 where the doors lead, who waits to be let in and who has been removed.
+When the place is not settled (§9), it says so, and names what was not
+read and whose event pointed at it.
 
 ### 7.10 Agents
 
