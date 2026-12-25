@@ -11,8 +11,9 @@ Last updated 25 December 2026.
 
 - [ ] **M0: design.** Twenty-nine points decided, no question open. Some
       sections are still Claude's proposals, and DESIGN.md marks them.
-- [ ] **M1: one world in memory.** Built on 25 December 2026 and waiting
-      for Peter's review: the choices made in building it are proposals
+- [ ] **M1: one world in memory.** Built on 25 December 2026, then
+      attacked by a second reader and mended, and waiting for Peter's
+      review: the choices made in building and mending it are proposals
       (DESIGN.md §7.3 to §7.12). One box is open, a "place" profile in
       ucomm, which lies in another repository.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
@@ -137,6 +138,14 @@ state (§9).
       (D18, §7.10): `swarmverse serve`, read-only.
 - [x] Agents act through the same server when it is started with a signer:
       one tool, `act`, takes the commands of the command line (§7.10).
+- [x] A second reader set to break the first version. It found sixteen
+      faults, each shown by a script. Each is mended in a commit of its
+      own, with a test and a rule in DESIGN.md. §7.12 lists what the mends
+      leave open.
+- [ ] The points that the review left open (§7.12): a steward's word
+      about a guest's role, a fork that undoes what others built on it,
+      and whether a helper needs the owner's yes for itself. They wait for
+      Peter's word.
 
 ## M2: on Swarm
 

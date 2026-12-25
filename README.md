@@ -141,6 +141,11 @@ The replay refuses it, whoever signs for it. Things may lie anywhere.
 stand into one HTML file, with a plan of each. The file holds no script
 and fetches nothing.
 
+`swarmverse porthole hall --out world.json` writes a place measured in
+metres as a world file for [porthole](https://github.com/petfold/porthole),
+which shows a world in three dimensions. The file has not been loaded
+there yet.
+
 ## Running the checks
 
 With the package installed:
