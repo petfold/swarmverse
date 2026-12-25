@@ -102,6 +102,9 @@ class State:
     known for sure. A log that cannot be read counts as unknown, never as
     empty (decision D17): see `doubted`, `settled` and `in_doubt`.
 
+    `order` holds the hashes of all the events that the replay took, in
+    the order in which it applied them, whether they counted or not.
+
     `proven` holds the ids of the entities whose key has itself signed for
     them here. A founding record names a key, and its maker may have named
     somebody else's: a removal falls on a key only for a proven entity.
@@ -126,6 +129,7 @@ class State:
     gaps: dict[str, int] = field(default_factory=dict)
     unmet: set[str] = field(default_factory=set)
     missing: dict[str, set[str]] = field(default_factory=dict)
+    order: list[str] = field(default_factory=list)
     proven: set[str] = field(default_factory=set)
     whole: set[str] = field(default_factory=set)
     heads: list[tuple[str, str]] = field(default_factory=list)
@@ -295,6 +299,10 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     if late:
         unbroken, stopped = _unbroken([env for env in ordered if env.event_hash() not in late])
     state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
+    waits = _owners_word_first(place, ordered, ops, unbroken, state.records)
+    if waits:
+        ordered = in_order(ordered, waits)
+    state.order = [env.event_hash() for env in ordered]
     # A record names a key; only the key's own signature shows that its
     # holder agreed. It agrees by signing for the entity as its own: its
     # making, a request, a move, a leaving or a door.
@@ -365,7 +373,8 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     return state
 
 
-def in_order(events: Iterable[Envelope]) -> list[Envelope]:
+def in_order(events: Iterable[Envelope],
+             after: dict[str, set[str]] | None = None) -> list[Envelope]:
     """`events` in the one order of the channel: ucomm's `merge_causal`,
     event for event. Each event comes after all it points at; those that
     are ready together come in the order of their hashes; an event given
@@ -373,7 +382,10 @@ def in_order(events: Iterable[Envelope]) -> list[Envelope]:
 
     ucomm looks through every remaining event for each such round, which
     takes four seconds for a stranger's chain of four thousand. This walks
-    each pointer once. `tests/test_replay.py` holds the two to one answer."""
+    each pointer once. `tests/test_replay.py` holds the two to one answer.
+
+    `after` names, for some events, more events that they come after, as
+    if they pointed at them."""
     by_hash: dict[str, Envelope] = {}
     for env in events:
         by_hash.setdefault(env.event_hash(), env)
@@ -381,6 +393,8 @@ def in_order(events: Iterable[Envelope]) -> list[Envelope]:
     pointed_at_by: dict[str, list[str]] = {}
     for event, env in by_hash.items():
         held = {ref for ref in env.refs if ref in by_hash}
+        if after is not None:
+            held |= {ref for ref in after.get(event, ()) if ref in by_hash}
         waits[event] = len(held)
         for ref in held:
             pointed_at_by.setdefault(ref, []).append(event)
@@ -511,6 +525,67 @@ def _late_twins(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op
             if len(twins) > 1 and len(read) == 1:
                 late.update(twin for twin in twins if twin not in past)
     return late
+
+
+def _owners_word_first(place: PlaceFounding, events: list[Envelope],
+                       ops: dict[str, Op | None], unbroken: set[str],
+                       records: dict[str, Founding]) -> dict[str, set[str]]:
+    """Rule 2 against backdating: for each word of the owner's about a
+    role, the event that comes after it although it does not point at it.
+
+    The merge puts an event after all it points at and no later than it
+    must. So one whose role the owner took away could go on using it: he
+    signed events that pointed only at older history, and the merge put
+    them before the owner's word. The owner's word about an entity's role
+    (a role given, a role taken away, yes to a request) therefore comes
+    before every event of that entity's key which the owner had not read
+    when giving it. The events that the owner had read are those in the
+    word's past.
+
+    A key's log is one chain, so it is enough to make the first unread
+    event wait. The owner's log is one chain too, and each word's past
+    holds the past of the word before it. So no event can end up waiting
+    for itself: going round such a circle, each of the owner's words would
+    have to come later in the owner's log than the one before."""
+    owner = records.get(place.owner)
+    if owner is None or owner.key is None:
+        return {}
+    by_hash = {env.event_hash(): env for env in events}
+    numbered: dict[str, dict[int, str]] = {}
+    for env in events:
+        if env.event_hash() in unbroken:
+            numbered.setdefault(env.author, {})[env.seq] = env.event_hash()
+    log = sorted((env for env in events
+                  if env.author == owner.key and env.event_hash() in unbroken),
+                 key=lambda env: env.seq)
+    read: dict[str, int] = {}          # the highest number of each key in the past so far
+    past: set[str] = set()
+    waits: dict[str, set[str]] = {}
+    for word in log:
+        op = ops[word.event_hash()]
+        entity: str | None = None
+        if op is not None and op["op"] in (ev.GIVE, ev.WITHDRAW):
+            entity = op["entity"]
+        elif op is not None and op["op"] == ev.ACCEPT:
+            asked = ops.get(op["ask"])
+            entity = asked["entity"] if asked is not None and asked["op"] == ev.ASK else None
+        named = records.get(entity) if entity is not None else None
+        if named is None or named.key is None or named.key == owner.key:
+            continue
+        todo = [word.event_hash()]
+        while todo:
+            event = todo.pop()
+            if event in past or event not in by_hash:
+                continue
+            past.add(event)
+            if event in unbroken:
+                author = by_hash[event].author
+                read[author] = max(read.get(author, 0), by_hash[event].seq)
+            todo.extend(by_hash[event].refs)
+        unread = numbered.get(named.key, {}).get(read.get(named.key, 0) + 1)
+        if unread is not None:
+            waits.setdefault(unread, set()).add(word.event_hash())
+    return waits
 
 
 def _not_read(request: str, authors: dict[str, str], unbroken: set[str],

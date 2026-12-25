@@ -602,7 +602,8 @@ A reader works out a place in four steps.
    and follows each pointer once. ucomm's own function looks through all
    the remaining events for each step, and a stranger's chain of four
    thousand events kept it busy for four seconds. A test holds the two to
-   the same answer, event for event.
+   the same answer, event for event. One rule below adds to the order:
+   the owner's word on a role comes before what the owner had not read.
 4. **The rules.** The reader applies the events in that order. Each one
    counts or is refused, and the reader keeps the reason for each refusal.
 
@@ -641,6 +642,19 @@ The rules as built:
 - **A steward lets others in as visitors or guests.** Only the owner gives
   or changes a role that lets others in, whether by giving a role or by
   saying yes to a request.
+- **The owner's word on a role comes before what the owner had not
+  read.** The merge puts an event after all it points at, and no later
+  than it must. So Bob, a steward whose role Alice took away, could go on
+  using it: he signed events that pointed only at older history, and they
+  fell before her word. When Alice gives Bob a role, takes one away or
+  says yes to his request, her word therefore comes before every event of
+  Bob's key that she had not read, which is every one that is not in her
+  word's past. What she had read keeps the role it was signed with: the
+  guest whom Bob let in while he was a steward stays. It works the other
+  way too: what Bob signed before he read her yes counts with the role.
+  Before this rule, hashes settled which of two such events came first.
+  The rule covers the owner's word alone. A steward's word about a guest
+  falls where the merge puts it.
 - **A request does not outlive its use.** One yes answers every request
   that waits for the entity. `leave`, signed for an entity that only
   waits, takes its requests back. Whoever leaves or is removed takes back
@@ -941,6 +955,24 @@ These are limits of what was built on 25 December 2026, not decisions.
 - **One log of an owner's own** that every place can read (§7.1). Each
   place learns of an entity from its own channel.
 - **Recovery from a fork** (§7.7), and a way to end a place.
+- **What the review of 25 December left open.** A second reader, set to
+  break the first version, found sixteen faults. Those that are mended
+  are written into the rules above. These stay.
+  - A steward's word about a guest's role can be dodged as the owner's
+    could: by pointing at older history. Only the owner's word is guarded
+    (§7.5). The owner can always remove.
+  - A fork still ends a log, and with it what others built on the forked
+    events, unless the owner's removal names one of the two (§7.7). So a
+    steward whom nobody removed can undo his own yes.
+  - A guest may bring in a helper of her own that holds no role. It is
+    inside as her thing and can do nothing. Whether one who acts needs
+    the owner's yes for itself is not decided.
+  - A thing whose owner was destroyed in another place is filed with no
+    owner. The owner shows as a clash.
+  - A position may be open at one end, such as `east 5m..`. The page and
+    the world file for porthole draw only what has both ends.
+  - An agent reads a place's store and not its clashes or refusals, save
+    through `look` and `log`.
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Who may look.** Every place is public (§7.2).
