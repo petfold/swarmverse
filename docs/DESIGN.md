@@ -944,7 +944,9 @@ south. Each entity with an east and a north range becomes a box. Its
 height is its up range; without one it is drawn as a footprint a tenth of
 a metre thick, since the state does not say how tall it is. The visitor
 starts south of everything and looks north. The shape was read from
-porthole's loader; the file has not yet been loaded in porthole.
+porthole's loader. That loader, `loadWorld` in porthole's
+`src/world/manifest.ts` at commit `2036525`, reads such a file when it is
+run in node. The file has not yet been shown by porthole in a browser.
 
 ### 7.12 What the first version leaves out
 

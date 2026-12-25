@@ -197,5 +197,6 @@ The steps follow D27.
       on Swarm.
 - [ ] A page of the world in the Freedom browser.
 - [x] A place measured in metres written as porthole's `world.json`:
-      `swarmverse porthole` (§7.11). Not yet loaded in porthole.
+      `swarmverse porthole` (§7.11). porthole's loader reads the file in
+      node. It has not been shown by porthole in a browser.
 - [ ] porthole as the 3D view of a place that has a local frame.
