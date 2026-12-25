@@ -830,6 +830,7 @@ def _accept(state: State, env: Envelope, op: Op) -> str | None:
 
 
 PAST_UNREAD = "the request points at events that were not read"
+MAKING_UNREAD = "the entity's making points at events that were not read"
 NO_AREA = "a place needs ground: this rectangle has no area"
 TAKEN = "this ground is taken: another place stands on part of it"
 
@@ -934,6 +935,11 @@ def _give(state: State, env: Envelope, op: Op) -> str | None:
         return "a thing takes no role"
     if entity == state.place.owner:
         return "the owner needs no role"
+    if state.made.get(entity, "") not in state.whole:
+        # As for a request: nobody builds on an event whose own past was
+        # not read. A stranger can sign such a making, and the word of
+        # whoever gave it a role would then be unsure for good.
+        return MAKING_UNREAD
     refused = (_role_refused(state, env.author, op["role"])
                or _above(state, env.author, entity)
                or _still_out(state, env.author, state.known[entity].founding))

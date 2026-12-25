@@ -1143,11 +1143,15 @@ says so.
 the newest events that count and whose whole past the author has read,
 all of those from people who matter in the place and at most thirty-two
 from strangers; for a yes, the request it answers; and the making of the
-entity that it names. It points at nothing else that does not count.
-Otherwise a stranger's events, which not every reader holds, would settle
-where an honest event falls, and three thousand of them would swell the
-next honest event to 200 kilobytes. A yes does not count while the
-request's own past is unread.
+entity that it names, if that making's own past is read. It points at
+nothing else that does not count. Otherwise a stranger's events, which
+not every reader holds, would settle where an honest event falls, and
+three thousand of them would swell the next honest event to 200
+kilobytes. Nobody builds on an event whose own past is unread: a yes
+does not count while that is so of its request, nor a role while it is so
+of the entity's making. A stranger can sign a making that points at
+nothing, and the owner's word about that stranger would otherwise be
+unsure for good.
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what

@@ -27,7 +27,14 @@ from ucomm.signing import sign_envelope
 
 from swarmverse import events
 from swarmverse.filing import file
-from swarmverse.replay import FORKED, MISSING, NO_REQUEST, replay
+from swarmverse.replay import (
+    FORKED,
+    MAKING_UNREAD,
+    MISSING,
+    NO_REQUEST,
+    PAST_UNREAD,
+    replay,
+)
 
 A, B = ALICE.entity_id(), BOB.entity_id()
 BENCH_ID, KETTLE_ID = BENCH.entity_id(), KETTLE.entity_id()
@@ -331,10 +338,14 @@ def test_a_request_with_an_unread_past_is_not_answered() -> None:
     assert state.unmet == {loose.event_hash()} and not state.settled
 
 
-def test_a_loose_end_counts_once_its_author_matters() -> None:
+def test_nobody_builds_on_a_making_whose_past_was_not_read() -> None:
     """Mallory makes herself known with an event that points at one nobody
-    has. Then Alice gives her a role. Now Mallory matters here, and where
-    her making falls in the order is not known for sure."""
+    has. A stranger's loose end unsettles nobody. Alice then gives her a
+    role, as the command line would. Her word does not point at the loose
+    making, and the rules refuse it, since where that making falls is not
+    known for sure. The hall stays settled. A word that Alice signs by
+    hand and that does point at the loose making is refused as well, and
+    leaves the hall unsettled by her own doing."""
     scene = hall()
     newest = scene.events(HALL)[-1].event_hash()
     loose = sign_envelope(Envelope(
@@ -343,14 +354,25 @@ def test_a_loose_end_counts_once_its_author_matters() -> None:
         inline=events.encode(events.make(MALLORY))), MALLORY_KEY)
     read = [*scene.events(HALL), loose]
     assert replay(HALL, read).settled
+    honest = scene.author(ALICE_KEY).draft(
+        HALL, events.give(MALLORY.entity_id(), "guest"), read)
+    assert loose.event_hash() not in honest.refs
+    state = replay(HALL, [*read, honest])
+    assert state.settled and MALLORY.entity_id() not in state.roles
+    # Her word comes before what she had not read of Mallory's (section
+    # 7.5), and so before the making: it finds nobody there.
+    assert [refusal.reason for refusal in state.refusals
+            if refusal.event == honest.event_hash()] == ["this entity is not known here"]
     last = [env for env in read if env.author == ALICE_ADDRESS][-1]
     give = sign_envelope(Envelope(
         channel=HALL.channel_id(), author=ALICE_ADDRESS, seq=last.seq + 1,
         kind=EventKind.CONTROL, refs=tuple(sorted((last.event_hash(), loose.event_hash()))),
         inline=events.encode(events.give(MALLORY.entity_id(), "guest"))), ALICE_KEY)
     state = replay(HALL, [*read, give])
-    assert state.roles[MALLORY.entity_id()] == "guest"
-    assert state.missing == {"ab" * 32: {ALICE_ADDRESS, MALLORY_ADDRESS}}
+    assert MALLORY.entity_id() not in state.roles
+    assert [refusal.reason for refusal in state.refusals
+            if refusal.event == give.event_hash()] == [MAKING_UNREAD]
+    assert state.missing == {"ab" * 32: {ALICE_ADDRESS}}
     assert not state.settled
 
 
@@ -421,3 +443,35 @@ def test_a_word_about_an_entity_points_at_its_making_however_many_strangers_wrot
     given = scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
     assert made.event_hash() in given.refs and len(given.refs) <= 35
     assert scene.replay(HALL).roles == {B: "guest"}
+
+
+def test_a_role_is_refused_while_the_makings_own_past_is_unread() -> None:
+    """Mallory's making points at an event that nobody has, and she asks
+    to be let in. Alice's words for her are refused, a role given as well
+    as a yes, so the command line never writes them. Her removal counts,
+    points at nothing of Mallory's, and leaves the hall settled: a
+    stranger cannot make the owner's word unsure."""
+    scene = founded()
+    loose = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=1, kind=EventKind.CONTROL,
+        refs=("cd" * 32,), inline=events.encode(events.make(MALLORY))), MALLORY_KEY)
+    asked = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=2, kind=EventKind.CONTROL,
+        refs=(loose.event_hash(),),
+        inline=events.encode(events.ask(MALLORY.entity_id()))), MALLORY_KEY)
+    read = [*scene.events(HALL), loose, asked]
+    alice = scene.author(ALICE_KEY)
+    # Her role for Mallory does not point at the loose making, so it comes
+    # before all that Mallory signed (section 7.5) and finds nobody there.
+    for word, why in ((events.give(MALLORY.entity_id(), "guest"),
+                       "this entity is not known here"),
+                      (events.accept(asked.event_hash(), role="guest"), PAST_UNREAD)):
+        state = replay(HALL, [*read, alice.draft(HALL, word, read)])
+        assert state.roles == {} and MALLORY.entity_id() not in state.inside
+        assert [refusal.reason for refusal in state.refusals] == [why]
+    removal = alice.draft(HALL, events.remove(MALLORY.entity_id(), last=0), read)
+    assert loose.event_hash() not in removal.refs and asked.event_hash() not in removal.refs
+    state = replay(HALL, [*read, removal])
+    assert state.settled and state.out == {MALLORY_ADDRESS}
+    assert [refusal.event for refusal in state.refusals] == [
+        loose.event_hash(), asked.event_hash()]
