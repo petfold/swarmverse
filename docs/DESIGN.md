@@ -4,8 +4,10 @@ Status: draft of 25 December 2026. Claude wrote it from the design
 conversation with Peter of 24 and 25 December. The first version, which
 runs on one machine with nothing on a network, was built on 25 December
 (M1 in the roadmap); §7.3 to §7.12 describe it, and every choice made in
-building it is marked as proposed. Until 24 December 2026 the project was
-called "metaswarm" (D28).
+building it is marked as proposed. The same night a second reader was set
+to break it. The faults it found are mended, the rules that came of that
+are proposals too, and §7.12 lists what stays open. Until 24 December
+2026 the project was called "metaswarm" (D28).
 
 Each section says how firm it is:
 
