@@ -985,6 +985,11 @@ These are limits of what was built on 25 December 2026, not decisions.
     cannot.
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
+- **Replay from the first event, every time.** A reader keeps no state
+  between two readings, and an author replays the place before each
+  event it signs, to know what to point at. Four thousand events take
+  about two seconds to replay on a laptop. A long-lived place will need
+  a state that is kept and carried forward.
 - **Who may look.** Every place is public (§7.2).
 
 ## 8. The real world
