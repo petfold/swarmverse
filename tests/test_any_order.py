@@ -39,7 +39,7 @@ from ucomm.signing import address_of, sign_envelope
 from swarmverse import events
 from swarmverse.entity import Founding
 from swarmverse.filing import file
-from swarmverse.replay import FORKED, LOOSE, MISSING, replay
+from swarmverse.replay import FORKED, LOOSE, MISSING, last_of, replay
 
 # Who writes: the owner most often, because the owner's events do the most.
 KEYS = (ALICE_KEY, ALICE_KEY, BOB_KEY, CAROL_KEY, MALLORY_KEY, BOB_KEY)
@@ -172,6 +172,66 @@ def test_a_stranger_who_holds_no_role_cannot_change_the_root(steps, data) -> Non
         scene.write(MALLORY_KEY, HALL, op_for(kind, a, b, ["ab" * 32]), seen=collected)
     after = replay(HALL, scene.written)
     assert file([after]).root == file([before]).root
+
+
+@settings(max_examples=40, deadline=None)
+@given(steps=STEPS)
+def test_the_order_follows_the_pointers_and_the_owners_word(steps) -> None:  # type: ignore[no-untyped-def]
+    """The order in which the replay applies the events holds each event
+    that it took once, and each after all that it points at. And each
+    word of the owner's about a role comes before every counting event of
+    that entity's key which the word's past does not hold (section 7.5).
+    The test works the pasts out for itself.
+
+    To every history it adds the case that the rule is for: Alice takes
+    Bob's role away, and Bob, who has not read that, leaves. Each of the
+    two events points only at its author's last one. Leaving needs no
+    role, so Bob's event counts wherever it falls. With the rule switched
+    off, this test fails on its first examples."""
+    collected = history(steps)
+    for key, op in ((ALICE_KEY, events.withdraw(BOB.entity_id())),
+                    (BOB_KEY, events.leave(BOB.entity_id()))):
+        last = last_of(collected, address_of(key))
+        before = [env.event_hash() for env in collected
+                  if env.author == address_of(key) and env.seq == last]
+        collected = [*collected, sign_envelope(Envelope(
+            channel=HALL.channel_id(), author=address_of(key), seq=last + 1,
+            kind=EventKind.CONTROL, refs=tuple(sorted(before)),
+            inline=events.encode(op)), key)]
+    state = replay(HALL, collected)
+    place = {event: index for index, event in enumerate(state.order)}
+    assert len(place) == len(state.order)
+    by_hash = {env.event_hash(): env for env in collected if env.event_hash() in place}
+    for event, env in by_hash.items():
+        assert all(place[ref] < place[event] for ref in env.refs if ref in place)
+    broken = {refusal.event for refusal in state.refusals
+              if refusal.reason in (FORKED, LOOSE, MISSING)}
+    counted = set(state.counted)
+    for word, env in by_hash.items():
+        op = events.parse(env.inline)
+        if env.author != ALICE_ADDRESS or word in broken or op is None:
+            continue
+        if op["op"] in (events.GIVE, events.WITHDRAW):
+            entity = op["entity"]
+        elif op["op"] == events.ACCEPT and op["ask"] in by_hash:
+            asked = events.parse(by_hash[op["ask"]].inline)
+            if asked is None or asked["op"] != events.ASK:
+                continue
+            entity = asked["entity"]
+        else:
+            continue
+        record = state.records.get(entity)
+        if record is None or record.key in (None, ALICE_ADDRESS):
+            continue
+        past, todo = {word}, [word]
+        while todo:
+            for ref in by_hash[todo.pop()].refs:
+                if ref in by_hash and ref not in past:
+                    past.add(ref)
+                    todo.append(ref)
+        for event in counted - past:
+            if by_hash[event].author == record.key:
+                assert place[word] < place[event]
 
 
 def test_the_histories_that_hypothesis_writes_are_not_empty_ones() -> None:
