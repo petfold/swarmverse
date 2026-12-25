@@ -125,3 +125,48 @@ def test_the_order_holds_every_event_once() -> None:
     state = scene.replay(HALL)
     assert sorted(state.order) == sorted(env.event_hash() for env in scene.events(HALL))
     assert [event for event in state.order if event in set(state.counted)] == state.counted
+
+
+def test_whatever_one_who_lost_a_role_signs_adds_nothing() -> None:
+    """Bob was a steward: his kettle is in the hall and he let Carol in.
+    Alice read all that and took his role away. Then Bob signs what he
+    likes, pointing at what he likes, with new numbers or old ones. He can
+    take his own things out, and by signing an old number twice he can
+    undo his own acts (section 7.12). He cannot give anybody a role, raise
+    one, or bring or move anything."""
+    import random
+
+    scene, _ = with_a_steward()
+    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
+    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(C))
+    scene.write(BOB_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    waiting = scene.write(MALLORY_KEY, HALL, events.ask(M))
+    scene.write(ALICE_KEY, HALL, events.withdraw(B))
+    read = scene.events(HALL)
+    honest = scene.replay(HALL)
+    assert honest.roles == {C: "guest"} and KETTLE_ID in honest.inside
+    bobs = [env for env in read if env.author == BOB_ADDRESS]
+    words = [
+        events.give(C, "steward"), events.give(M, "guest"), events.give(B, "steward"),
+        events.accept(waiting.event_hash(), role="guest"), events.withdraw(C),
+        events.move(KETTLE_ID, at={"east": "5m..6m"}), events.leave(KETTLE_ID),
+        events.leave(B), events.ask(B), events.remove(C),
+    ]
+    rng = random.Random(20261225)
+    for _ in range(300):
+        forked = rng.random() < 0.3
+        seq = rng.randint(2, len(bobs)) if forked else len(bobs) + 1
+        previous = bobs[seq - 2].event_hash()
+        signed: list[Envelope] = []
+        for _ in range(rng.randint(1, 4)):
+            more = rng.sample(read, rng.randint(0, 3))
+            refs = {previous, *(env.event_hash() for env in more)}
+            signed.append(bob_signs(seq, rng.choice(words), sorted(refs)))
+            previous, seq = signed[-1].event_hash(), seq + 1
+        state = replay(HALL, [*read, *signed])
+        assert M not in state.roles and B not in state.roles
+        assert state.roles.get(C) in ("guest", None) and set(state.inside) <= set(honest.inside)
+        assert all(state.inside[entity] == honest.inside[entity] for entity in state.inside)
+        if not forked:
+            assert state.roles == honest.roles
