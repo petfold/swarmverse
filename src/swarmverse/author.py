@@ -68,6 +68,9 @@ class Author:
         chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
         if op.get("op") == ACCEPT and isinstance(op.get("ask"), str):
             chosen.append(op["ask"])            # a yes comes after its request
+        named = op.get("entity")
+        if isinstance(named, str) and named in state.made:
+            chosen.append(state.made[named])    # and a word about an entity after its making
         refs.update(chosen)
         env = Envelope(
             channel=place.channel_id(), author=self.address, seq=len(mine) + 1,

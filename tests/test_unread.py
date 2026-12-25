@@ -381,3 +381,43 @@ def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> N
     cut = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=3), read)])
     assert cut.settled and cut.missing == {} and kettle not in cut.inside
     assert [refusal.event for refusal in cut.refusals] == [move.event_hash()]
+
+
+def test_a_word_about_one_whose_making_was_not_read_leaves_the_reader_unsettled() -> None:
+    """Bob makes himself known and Alice gives him a role. A reader who
+    holds Alice's log and not Bob's cannot know Bob: it refuses her word,
+    where a reader of both logs counts it. Her word points at Bob's
+    making, so the first reader sees that it has not read everything."""
+    scene = founded()
+    made = scene.write(BOB_KEY, HALL, events.make(BOB))
+    given = scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    assert made.event_hash() in given.refs
+    full = scene.replay(HALL)
+    assert full.settled and full.roles == {B: "guest"}
+    partial = replay(HALL, [env for env in scene.events(HALL) if env.author != BOB_ADDRESS])
+    assert partial.roles == {} and not partial.settled
+    assert partial.missing == {made.event_hash(): {ALICE_ADDRESS}}
+    marked = [item.name for item in file([partial]).dag.get([f"unread({HALL_NODE})"])]
+    assert marked == [f"event.{made.event_hash()}"]
+
+
+def test_a_word_about_an_entity_points_at_its_making_however_many_strangers_wrote() -> None:
+    """Forty strangers make themselves known after Bob. An honest event
+    points at the newest thirty-two of the strangers' events, and Bob's
+    making is not among them. Alice's word about Bob points at it all the
+    same."""
+    from cast import key
+    from ucomm.signing import address_of
+
+    from swarmverse.entity import Founding
+
+    scene = founded()
+    made = scene.write(BOB_KEY, HALL, events.make(BOB))
+    for number in range(40):
+        stranger = key(f"{number + 100:02x}")
+        address = address_of(stranger)
+        scene.write(stranger, HALL, events.make(
+            Founding(maker=address, name=f"s{number}", key=address, can=("speak",))), seen=[])
+    given = scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    assert made.event_hash() in given.refs and len(given.refs) <= 35
+    assert scene.replay(HALL).roles == {B: "guest"}

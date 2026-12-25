@@ -1120,14 +1120,21 @@ owner's removal ends that, if it names the event before as the last it
 accepts (`swarmverse remove hall bob --last 3`). The pointing event and
 all that Bob signed after it then count for nothing.
 
+The same holds for an event that the rules refused. Alice gives Bob a
+role. A reader who holds her log and not his does not know Bob, and
+refuses her word, where a reader of both logs counts it. Her word points
+at Bob's making, so the first reader sees that it lacks an event, and
+says so.
+
 **What an honest event points at.** The author's own event before it;
 the newest events that count and whose whole past the author has read,
 all of those from people who matter in the place and at most thirty-two
-from strangers; and, for a yes, the request it answers. It points at
-nothing that does not count. Otherwise a stranger's events, which not
-every reader holds, would settle where an honest event falls, and three
-thousand of them would swell the next honest event to 200 kilobytes. A
-yes does not count while the request's own past is unread.
+from strangers; for a yes, the request it answers; and the making of the
+entity that it names. It points at nothing else that does not count.
+Otherwise a stranger's events, which not every reader holds, would settle
+where an honest event falls, and three thousand of them would swell the
+next honest event to 200 kilobytes. A yes does not count while the
+request's own past is unread.
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what

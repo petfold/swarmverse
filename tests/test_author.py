@@ -27,14 +27,15 @@ def test_an_author_signs_events_into_a_log_of_its_own() -> None:
 
 
 def test_the_log_is_a_chain() -> None:
-    """Each event points at the author's previous one."""
+    """Each event points at the author's previous one, and at the making
+    of the entity that it names."""
     alice = Author(ALICE_KEY)
     written = [alice.write(HALL, events.make(ALICE)),
                alice.write(HALL, events.ask(ALICE.entity_id())),
                alice.write(HALL, events.leave(ALICE.entity_id()))]
     assert written[0].refs == ()
     assert written[1].refs == (written[0].event_hash(),)
-    assert written[2].refs == (written[1].event_hash(),)
+    assert set(written[2].refs) == {written[1].event_hash(), written[0].event_hash()}
 
 
 def test_an_event_points_at_the_newest_it_has_seen() -> None:

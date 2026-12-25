@@ -102,6 +102,10 @@ class State:
     known for sure. A log that cannot be read counts as unknown, never as
     empty (decision D17): see `doubted`, `settled` and `in_doubt`.
 
+    `made` maps the id of each entity to the hash of the event that made
+    it known here. An honest event that names an entity points at that
+    event, so a reader who lacks the making can tell.
+
     `order` holds the hashes of all the events that the replay took, in
     the order in which it applied them, whether they counted or not.
 
@@ -129,6 +133,7 @@ class State:
     gaps: dict[str, int] = field(default_factory=dict)
     unmet: set[str] = field(default_factory=set)
     missing: dict[str, set[str]] = field(default_factory=dict)
+    made: dict[str, str] = field(default_factory=dict)
     order: list[str] = field(default_factory=list)
     proven: set[str] = field(default_factory=set)
     whole: set[str] = field(default_factory=set)
@@ -330,6 +335,7 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         op = ops[env.event_hash()]
         kind = op["op"] if op is not None else None
         stood = env.event_hash() not in whole and state.standing(env.author)
+        judged = False
         if env.event_hash() in late:
             reason: str | None = "signed after the owner's removal"
         elif env.event_hash() not in unbroken:
@@ -341,16 +347,23 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         elif env.author in state.out:
             reason = "the author has been removed from the place"
         else:
+            judged = True
             reason = _HANDLERS[op["op"]](state, env, op)
             if reason == PAST_UNREAD or (reason == NO_REQUEST and _not_read(
                     op["ask"], authors, unbroken, stopped)):
                 state.unmet.add(op["ask"])
         if reason is None:
             state.counted.append(env.event_hash())
-            if env.event_hash() not in whole:
-                blurry.append((env, stood))
+            if kind == ev.MAKE and op is not None:
+                state.made.setdefault(ev.founding_of(op).entity_id(), env.event_hash())
         else:
             state.refusals.append(Refusal(env.event_hash(), env.author, env.seq, kind, reason))
+        # Whether the rules took the event or refused it, they judged it
+        # on what the reader has read. With an unread event in its past,
+        # the answer is not known for sure: a role given to one whose
+        # making was not read is refused here and counts elsewhere.
+        if judged and env.event_hash() not in whole:
+            blurry.append((env, stood))
     refs = {env.event_hash(): env.refs for env in ordered}
     # A stranger's event may point at anything, and nobody can be made to
     # read it. So what is missing matters only behind the events of those
@@ -369,6 +382,8 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
                     state.missing.setdefault(ref, set()).add(env.author)
                 elif ref not in whole:
                     todo.append(ref)
+    for request in state.unmet:
+        state.missing.pop(request, None)        # listed once, as a request
     sound = [event for event in state.counted if event in whole]
     pointed_at = {ref for event in sound for ref in refs[event]}
     state.heads = [(event, authors[event]) for event in sound if event not in pointed_at]

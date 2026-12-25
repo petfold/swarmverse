@@ -174,7 +174,7 @@ def test_a_steward_cannot_let_a_removed_one_back_in() -> None:
     scene.write(BOB_KEY, HALL, events.move(B))
     state = scene.replay(HALL)
     assert state.roles == {C: "steward"} and B not in state.inside
-    assert reasons(state) == ["only the owner lets a removed one back in", RULE_5]
+    assert sorted(reasons(state)) == ["only the owner lets a removed one back in", RULE_5]
 
 
 def test_a_removal_shuts_out_the_key_under_every_name() -> None:

@@ -154,10 +154,10 @@ def test_whoever_may_move_the_door_says_where_it_leads() -> None:
     scene.write(ALICE_KEY, HALL, events.link(A, KITCHEN))
     state = scene.replay(HALL)
     assert state.links == {HALL_DOOR.entity_id(): KITCHEN}
-    assert reasons(state) == [
-        "the author does not act for this entity",
-        "the author does not act for this entity",
+    assert sorted(reasons(state)) == [
         "a door leads to another place",
+        "the author does not act for this entity",
+        "the author does not act for this entity",
         "this entity is not in the place",
         "this entity is not in the place",
     ]
