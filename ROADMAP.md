@@ -11,12 +11,19 @@ Last updated 25 December 2026.
 
 - [ ] **M0: design.** Twenty-nine points decided, no question open. Some
       sections are still Claude's proposals, and DESIGN.md marks them.
-- [ ] **M1: one world in memory.** A first end-to-end check runs. No
-      decision holds it up.
-- [ ] **M2: on Swarm.** Not started. Waits for a postage batch that Peter
-      names.
-- [ ] **M3: the Earth layer.** Not started.
-- [ ] **M4: in the browser.** Not started.
+- [ ] **M1: one world in memory.** Built on 25 December 2026, then
+      attacked by a second reader and mended, and waiting for Peter's
+      review: the choices made in building and mending it are proposals
+      (DESIGN.md §7.3 to §7.12). One box is open, a "place" profile in
+      ucomm, which lies in another repository.
+- [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
+      postage batch that Peter names.
+- [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
+      an H3 cell to a rectangle are built in memory. The first Earth is
+      Peter's to found.
+- [ ] **M4: in the browser.** A page and a world file for porthole can be
+      written, and porthole's loader reads the file. Nothing is on Swarm,
+      tried in the Freedom browser, or shown by porthole.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
 
@@ -90,32 +97,55 @@ Nothing is waiting for a decision.
 No network. recordstore's in-memory store lies under the logs and under the
 state (§9).
 
-- [ ] A Python package with tests, laid out like ucomm and OntoDAG. It
-      depends on ucomm, recordstore and OntoDAG, which no package pulls in
-      together today (§11, smaller points).
-- [ ] The four scripts in `checks/` turned into tests.
-- [ ] The founding record of an entity, and its id, which holds neither the
-      owner nor the place (§5.5).
-- [ ] A place as a ucomm channel. Its founding record names the owner, the
-      frame, the roles and OntoDAG's registry version (§7, §4.3). ucomm
-      needs a "place" profile for this.
-- [ ] The events: make, ask to enter and accept, move, leave, remove, give
-      and withdraw a role, destroy.
-- [ ] Replay: the channel's order, then the present facts, then an OntoDAG
-      store with `in`, `of` and positions, then a root (§9).
-- [ ] The world's own rules, checked at replay: one place at a time, at
-      most one owner, and only what may own owns (§4.3, §5.6, §6.3).
-- [ ] A thing with no owner of its own belongs to the owner of the place
-      (§6.4).
-- [ ] Home as the owner's keeping, and removal that sends things home
-      (§7.1, D29).
-- [ ] The removal that wins: nothing signed after it counts (§7, rule 5).
-- [ ] A test that the same events, arriving in any order, give the same
-      root.
-- [ ] Two rooms measured in metres, with a door between them (D19).
-- [ ] A command line for people (D18).
-- [ ] A place's store served to AI agents through OntoDAG's MCP tools
-      (D18).
+- [x] A Python package with tests, laid out like ucomm and OntoDAG. It
+      depends on ucomm, recordstore and OntoDAG, which no other package
+      pulls in together (§11, smaller points). CI runs the tests, ruff and
+      mypy on Python 3.11 and 3.12.
+- [x] The four scripts in `checks/` turned into tests. The scripts stay,
+      because DESIGN.md cites them; `tests/test_checks.py` runs them and
+      holds the results the design leans on.
+- [x] The founding record of an entity, and its id, which holds neither the
+      owner nor the place (§5.5). The record also holds a name that the
+      maker gives, which is Claude's addition.
+- [x] A place as a ucomm channel. Its founding record names the owner, the
+      frame, the roles and OntoDAG's registry version (§7.3, §4.3).
+- [ ] A "place" profile in ucomm. M1 does not wait for it: the channel
+      leaves the profile unset and carries the hash of the founding record
+      in its nonce (§7.3).
+- [x] The events: make, ask to enter and accept, move, leave, remove, give
+      and withdraw a role, destroy (§7.4). An author signs them into a log
+      of its own, one for each place, kept in the author's record store.
+- [x] Replay: the channel's order, then the present facts, then an OntoDAG
+      store with `in`, `of` and positions, then a root (§7.5, §9).
+- [x] The world's own rules, checked at replay: one place at a time, at
+      most one owner, and only what may own owns (§4.3, §5.6, §6.3, §7.5).
+      Where places that are read together disagree about an entity, neither
+      claim is filed and the clash is listed.
+- [x] A thing with no owner of its own belongs to the owner of the place
+      (§6.4, §7.5).
+- [x] Home as the owner's keeping, and removal that sends things home
+      (§7.1, §7.6, D29). Destroying, which is the owner's alone, is built
+      with it.
+- [x] The removal that wins: nothing signed after it counts (§7, rule 5;
+      §7.7). A test runs the attack that the rule is there to stop.
+- [x] A test that the same events, arriving in any order, give the same
+      root: a property test over generated histories (§7.5).
+- [x] Two rooms measured in metres, with a door between them (D19, §7.8).
+      A door is a thing with one more event, `link`.
+- [x] A command line for people (D18, §7.9): `swarmverse`, which keeps a
+      world in one directory and shows it as text.
+- [x] A place's store served to AI agents through OntoDAG's MCP tools
+      (D18, §7.10): `swarmverse serve`, read-only.
+- [x] Agents act through the same server when it is started with a signer:
+      one tool, `act`, takes the commands of the command line (§7.10).
+- [x] A second reader set to break the first version. It found sixteen
+      faults, each shown by a script. Each is mended in a commit of its
+      own, with a test and a rule in DESIGN.md. §7.12 lists what the mends
+      leave open.
+- [ ] The points that the review left open (§7.12): a steward's word
+      about a guest's role, a fork that undoes what others built on it,
+      and whether a helper needs the owner's yes for itself. They wait for
+      Peter's word.
 
 ## M2: on Swarm
 
@@ -126,7 +156,10 @@ waits for a batch that Peter names.
 - [ ] recordstore's Bee store and feed pointer in place of the in-memory
       store, with the code above them unchanged (§9).
 - [ ] Each author's log on a Swarm feed, through ucomm's Bee backend.
-- [ ] A log that cannot be read counts as unknown, never as empty (D17).
+- [x] A log that cannot be read counts as unknown, never as empty (D17,
+      §9). Built in memory: the reader says which logs it could not read,
+      and the state and its root say so too. The part that notices a log
+      out of reach on Swarm comes with the two boxes above.
 - [ ] A second party uploads a log again under a batch of its own, and the
       log returns at the same addresses (D17).
 - [ ] Two machines reach the same root for the same place.
@@ -138,12 +171,16 @@ waits for a batch that Peter names.
 
 The steps follow D27.
 
+- [x] The Earth's frame: a place whose positions are rectangles of latitude
+      and longitude, spelt by OntoDAG (§4.6). Built in memory.
 - [ ] The first Earth: a world over the Earth's frame, founded and owned by
       Peter (D27).
-- [ ] A plot handed out in it: a place of its holder's own, pinned to a
-      rectangle, which no other plot overlaps (D27).
-- [ ] The rule that turns one of worldwatch's H3 cells into a rectangle
-      (§4.5).
+- [x] Plots: a place set down in a world over the Earth, pinned to a
+      rectangle. The replay refuses a place on ground where another place
+      stands (§6.5). Built in memory, in an invented world.
+- [ ] A plot handed out in the first Earth (D27).
+- [x] The rule that turns one of worldwatch's H3 cells into a rectangle
+      (§4.5, §4.7).
 - [ ] worldwatch writes observations as signed, dated claims filed under
       rectangles, with the consent of the Earth's owner (§8, D19).
 - [ ] A reader chooses which worlds to look at, and worlds of unknown
@@ -155,5 +192,11 @@ The steps follow D27.
 
 ## M4: in the browser
 
+- [x] Places as one page: `swarmverse page` writes a single HTML file
+      with no script, the same bytes for the same state (§7.11). Not yet
+      on Swarm.
 - [ ] A page of the world in the Freedom browser.
+- [x] A place measured in metres written as porthole's `world.json`:
+      `swarmverse porthole` (§7.11). porthole's loader reads the file in
+      node. It has not been shown by porthole in a browser.
 - [ ] porthole as the 3D view of a place that has a local frame.

@@ -1,8 +1,13 @@
 # swarmverse: design so far
 
 Status: draft of 25 December 2026. Claude wrote it from the design
-conversation with Peter of 24 and 25 December. Nothing is built yet. Until
-24 December 2026 the project was called "metaswarm" (D28).
+conversation with Peter of 24 and 25 December. The first version, which
+runs on one machine with nothing on a network, was built on 25 December
+(M1 in the roadmap); §7.3 to §7.12 describe it, and every choice made in
+building it is marked as proposed. The same night a second reader was set
+to break it. The faults it found are mended, the rules that came of that
+are proposals too, and §7.12 lists what stays open. Until 24 December
+2026 the project was called "metaswarm" (D28).
 
 Each section says how firm it is:
 
@@ -126,8 +131,8 @@ A place has three relations. Only the first is required.
    joins.
 
 A place's frame is empty (the place only contains), local (metres from a
-corner of the room) or the Earth. A local frame can be pinned to the Earth;
-porthole's `world.json` already carries a geographic origin.
+corner of the room) or the Earth (§4.6). A local frame can be pinned to the
+Earth; porthole's `world.json` already carries a geographic origin.
 
 ### 4.3 What the world must add
 
@@ -158,11 +163,63 @@ later:
 - Which grid indexes the Earth. A grid is an index that anyone can rebuild,
   and the rectangles stay the truth. worldwatch uses H3 cells, whose parent
   cells only roughly contain their children, so it needs a rule that turns
-  a cell into a rectangle.
+  a cell into a rectangle (§4.7).
 - Which base map and which ids of real places to adopt.
 - Formats for geometry, and physics.
 - For positions finer than about a metre: the reference frame and the date,
   because the ground moves. Australia drifts about 7 cm a year.
+
+### 4.6 The Earth's frame
+
+**Proposed.** Built on 25 December 2026 (`tests/test_earth.py`).
+
+A place's founding record names one of three frames: none, local or earth.
+In a place over the Earth a position is one rectangle of latitude and
+longitude, written south..north,west..east in decimal degrees:
+`geo=47.49..47.50,19.03..19.05`. OntoDAG spells it, so one rectangle has
+one spelling and nothing is rounded. A spot written as `47.4979,19.0402`
+is read as the rectangle that its digits cover, about eleven metres from
+south to north: here too the width is the precision. A rectangle may cross
+the 180th meridian.
+
+The store files the entity under `in(<place>)`, `frame(<place>)` and
+`geo(...)`. A question with a wider rectangle finds it, and one with a
+narrower rectangle does not. Several worlds can lie over the same ground
+(D27), so a question about one of them names it: `frame(<world>)` beside
+the rectangle.
+
+Height is left out. It would be one more axis, `up`, as in a room.
+
+### 4.7 From a cell to a rectangle
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/cells.py`).
+
+worldwatch counts in H3 cells: hexagons, of which a parent only roughly
+holds its children. swarmverse files rectangles, which nest exactly. The
+rule between them: a cell becomes the smallest rectangle, with sides on a
+decimal grid, that holds the whole cell.
+
+- The grid suits the cell's size: a hundredth of the cell's edge, or
+  finer. That is two decimal places of a degree for a cell some 160 km
+  across, and five for one of 460 m.
+- The sides of a cell run along great circles, so a side can reach nearer
+  to the pole than both of its ends. The rectangle steps out to hold it.
+- A cell that holds a pole becomes a cap: every longitude, up to the pole.
+  A cell across the 180th meridian becomes a rectangle that crosses it.
+- The cell is an index and is not kept. What is signed and filed is the
+  rectangle: `--at h3=821e07fffffffff` on the command line writes
+  `geo(47.23..50.25,15.81..20.83)`.
+
+A test draws points at random, at every resolution, and finds each inside
+the rectangle of its cell. The rule needs the h3 library, which nothing
+else in swarmverse uses, so it is an optional part of the install.
+
+One cost. Each rectangle steps outward, so the rectangles of neighbours
+overlap, and the rectangle of a fine cell at the rim of a coarse one
+sticks out of the coarse cell's rectangle: in a trial, that of 28 in 100
+cells at the next resolution. A question asked with the coarse rectangle
+misses those. Whoever wants them all asks for what overlaps the rectangle
+(OntoDAG's `overlapping`), or asks with a wider one.
 
 ## 5. Entities
 
@@ -229,9 +286,26 @@ someone holds the key in secret lies outside the world.
 ### 5.5 Identity
 
 An entity's id comes from its founding record. That record names the maker,
-the entity's own key if it acts, and what it can do. It names nothing that
-can change. So the id holds neither the owner nor the place, and the entity
-can move, and later be given away, without becoming another entity.
+the entity's own key if it acts, what it can do, and a name that the maker
+gives it. It names nothing that can change. So the id holds neither the
+owner nor the place, and the entity can move, and later be given away,
+without becoming another entity.
+
+Built on 25 December 2026 (`src/swarmverse/entity.py`), with three choices
+that are Claude's:
+
+- **The name is part of the record.** Without it, two benches from one
+  maker would be one entity. It is a short word of lower-case letters,
+  digits and hyphens. Being part of the id it cannot change, so what people
+  call the entity later is a separate fact, for later. In a store the
+  entity is filed under its name, a dot and its id, because the name alone
+  could belong to several entities.
+- **What an entity can do is one of four words:** move itself, speak, own,
+  let others in. An entity that does not act can only own, as a company
+  does. The other three need a key.
+- **The id is the SHA-256 hash of the record** in ucomm's canonical
+  encoding, the one that gives a channel and an event their ids. A test
+  pins two ids, so that the encoding cannot drift unseen.
 
 ### 5.6 Checked in OntoDAG
 
@@ -327,6 +401,38 @@ the world's owner puts the hand-outs in order, so no chain is needed. The
 owner of a world can later be a contract, or a group that everyone agrees
 on (§15).
 
+**Plots as built.** Proposed; built on 25 December 2026
+(`tests/test_plots.py`). The world in the tests is invented: the first
+Earth is Peter's to found.
+
+- **A place says that it is one.** When the holder makes the plot known in
+  the world, the `make` event carries the plot's founding record as a
+  place. The world's store then files the plot as a place and keeps its
+  channel, so a reader can go from the world into the plot. A place
+  brought in without its record is a thing there.
+- **Handing out is the consent of rule 1.** The holder asks for a
+  rectangle, and the world's owner accepts. Nothing new is needed.
+- **The replay keeps plots apart.** In a world over the Earth, a place is
+  not let onto ground where another place stands, whoever signs for it. Of
+  two that would share ground, the one that comes first in the channel's
+  order stands, and that order is the same for every reader. So no reader
+  has to trust the owner's care. Neighbours that meet along an edge share
+  no ground. Things may lie anywhere, on a plot or across two.
+- **A plot needs ground.** A rectangle with no area is refused for a
+  place.
+- **Removal frees the ground.** The world's owner can send a plot out
+  (rule 3). The plot is its holder's and goes on in its own channel; its
+  ground in that world is free again.
+- **What is in a plot is in the world.** A reader who replays the world
+  and the plot together finds the kettle in Bob's plot by asking for what
+  is in the world, because `in` carries through.
+
+Two things are left open. A holder who is also a guest of the world may
+move the plot onto any free ground, since a guest moves her own things: a
+world that wants every move approved gives its holders the visitor's role.
+And the rule holds only in a world over the Earth; rooms in a house
+measured in metres are not kept apart.
+
 ### 6.6 How far the comparison with NFTs goes
 
 An entity is like an NFT in three ways: a unique identity, one owner, and
@@ -408,6 +514,489 @@ leaves ejected players "dumped in their homes". Second Life returns a
 removed object to its owner's "Lost and Found". Matrix had to add a guard
 against banned users who kept posting by pointing at older history, which
 is the reason for rule 5.
+
+### 7.3 The founding record of a place
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/place.py`).
+
+A place's founding record names six things:
+
+- **The place as an entity:** its own founding record (§5.5), which gives
+  its id. A place is an entity like any other, so it can be owned and can
+  stand inside a larger place.
+- **The owner,** by id.
+- **The frame:** none, when the place only contains, or local, with
+  positions in lengths along east, north and up. The Earth's frame comes
+  with the Earth layer.
+- **The roles** the place gives, from the three of rule 2.
+- **The version of the world's rules** the place follows: which events
+  there are, and when one counts. It is 1. A place keeps the version it was
+  founded under, and a reader that does not know that version refuses to
+  replay the place. Otherwise an old reader would skip the events it does
+  not know and reach another state without noticing.
+- **The version of OntoDAG's registry** the record was written for. A
+  reader on another major version refuses to replay the place, because
+  names may be spelt differently there (§4.3).
+
+The hash of this record goes into the nonce of the ucomm channel, so the
+channel's id is bound to all six. Another owner, frame or set of roles
+makes another channel. The place's id as an entity stays the same, because
+it comes from the place's own founding record alone.
+
+ucomm's list of profiles has no "place", so the channel leaves the profile
+unset. Any author may append to a log of their own in it, and what counts
+is settled when the logs are replayed.
+
+A position gives a range for each axis, such as east `1m..2m` and north
+`0m..1m`, and it may leave axes out. OntoDAG reads the ranges exactly and
+gives equal ranges one spelling. A single point is refused, because the
+width of a range is its precision (§4.2).
+
+### 7.4 The events
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/events.py` and
+`src/swarmverse/author.py`).
+
+An event is one signed ucomm envelope in the place's channel. What it says
+is a small JSON object:
+
+| Event | What it says | Whose signature makes it count |
+|---|---|---|
+| make | Here is an entity: its founding record, and its owner if it has one. If it is a place, its founding record as a place (§6.5). | The maker's |
+| ask | Let this entity into the place, at this position if one is given. | Whoever acts for the entity |
+| accept | Yes to that request. An entity that acts comes in with a role. | The owner's, or a steward's |
+| move | This entity is now here, or at this position. | Whoever acts for the entity, within their role |
+| leave | This entity leaves the place. | Whoever acts for the entity |
+| remove | The owner sends this entity out, and names the last of its events that the owner accepts. | The owner's |
+| give, withdraw | This entity holds this role from now on, or none. | The owner's, or a steward's for a lesser role |
+| destroy | This entity is no more. | The owner of the entity |
+| link | This thing is a door, and leads to that place, or nowhere. | Whoever acts for the thing, within their role |
+
+Three points about their form:
+
+- **One spelling.** The object travels as canonical JSON, and bytes that
+  spell the same object another way are read as no event. ucomm's signature
+  has one spelling too, so one event has one hash.
+- **A log is a chain.** Every event points at its author's previous event
+  in the place, and at the newest events its author has read. An event
+  counts as later than everything it points at.
+- **An unknown kind of event does not count.** The version of the rules in
+  the founding record (§7.3) says which kinds there are.
+
+### 7.5 Replay
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/replay.py` and
+`src/swarmverse/filing.py`).
+
+A reader works out a place in four steps.
+
+1. **Which events belong.** The events of the place's channel whose
+   signatures verify. Anything else is left out as if it had not arrived.
+2. **Which logs are whole.** An author's log counts from its first event
+   for as long as each event follows the one before: numbered one higher,
+   pointing at it, and with no second event of the same number. From the
+   first break on, nothing of that author counts. So a fork helps nobody:
+   whoever signs two events with one number loses both and all that follow.
+   A missing event is another matter: the later ones wait for it (§9).
+3. **One order.** ucomm's rule merges the logs. An event comes after
+   everything it points at, and events that do not know of each other are
+   put in order by their hashes. The package works out this order itself
+   and follows each pointer once. ucomm's own function looks through all
+   the remaining events for each step, and a stranger's chain of four
+   thousand events kept it busy for four seconds. A test holds the two to
+   the same answer, event for event. One rule below adds to the order:
+   the owner's word on a role comes before what the owner had not read.
+4. **The rules.** The reader applies the events in that order. Each one
+   counts or is refused, and the reader keeps the reason for each refusal.
+
+The result depends only on the set of events, never on the order in which
+they reached the reader. `tests/test_any_order.py` checks this on histories
+that Hypothesis writes: four key holders who have each read only part of
+what the others wrote, with forks, gaps and altered events mixed in. Any
+order of arrival, with events arriving twice, gives the same state and the
+same root. A second test checks that a stranger who holds no role cannot
+change the root of the place, whatever the stranger signs.
+
+The rules as built:
+
+- **A place is founded by a signature.** A place is in force once its
+  maker has made it known for the owner that its founding record names,
+  and the maker acts for that owner. Until then nothing can be in it. A
+  stranger who writes a founding record that names Alice as owner gets a
+  place that never comes into force. For now the owner of a place must act
+  by itself; a place owned by a company waits for the "acts for"
+  permission of §5.1.
+- **Who signs for an entity.** Its own key, the key of its owner, of its
+  owner's owner, and so on.
+- **Nobody is made an owner without their signature.** A maker may name as
+  owner only an entity that the maker acts for.
+- **One who acts and has no owner signs its own record.** Its maker is
+  its own key. Otherwise the maker could call it nobody's in one place
+  and its own in another, and there move it or destroy it: a reader of
+  both places would lose it from the first. A helper is made by its
+  owner's key and always names that owner.
+- **A role is standing consent.** Leaving does not end a role. A guest or a
+  steward may come back, and bring things, without asking again. A
+  visitor's role does not cover moving, so a visitor who has left asks
+  again.
+- **A role cannot widen what an entity can do.** A dog that is made a
+  steward still only moves itself.
+- **A steward lets others in as visitors or guests.** Only the owner gives
+  or changes a role that lets others in, whether by giving a role or by
+  saying yes to a request.
+- **The owner's word on a role comes before what the owner had not
+  read.** The merge puts an event after all it points at, and no later
+  than it must. So Bob, a steward whose role Alice took away, could go on
+  using it: he signed events that pointed only at older history, and they
+  fell before her word. When Alice gives Bob a role, takes one away or
+  says yes to his request, her word therefore comes before every event of
+  Bob's key that she had not read, which is every one that is not in her
+  word's past. What she had read keeps the role it was signed with: the
+  guest whom Bob let in while he was a steward stays. It works the other
+  way too: what Bob signed before he read her yes counts with the role.
+  Before this rule, hashes settled which of two such events came first.
+  The rule covers the owner's word alone. A steward's word about a guest
+  falls where the merge puts it.
+- **A request does not outlive its use.** One yes answers every request
+  that waits for the entity. `leave`, signed for an entity that only
+  waits, takes its requests back. Whoever leaves or is removed takes back
+  what they had asked for. Otherwise an old request could be answered
+  much later, and bring a thing back after its owner took it home.
+- **Speech has no event yet.** A visitor may speak (rule 2), so in this
+  version a visitor is in the place and can do nothing more.
+- **Only what may own owns** (§5.6). A maker cannot name as owner an entity
+  that may not own, so a bone cannot be the dog's.
+- **An entity keeps the owner it was made with** (D16). A second making
+  that names another owner, or none, does not count. An owner must be known
+  before what it owns, so ownership cannot run in a circle.
+- **One place at a time, and one owner, across places too** (§4.3). Inside
+  one place the replay sees to both. A reader who files several places
+  together may find that they disagree: the bench is in the hall and in
+  the kitchen, or it is Alice's in one and her company's in the other.
+  Only the one who signs for the bench can cause this, by entering the
+  second place without leaving the first, or by stating two owners. The
+  reader then files neither claim and lists the clash, so the store never
+  shows a thing in two places or with two owners. The places have no
+  common order of events that could say which claim came last. The same
+  holds for a place that its maker founded twice, with two founding
+  records: a reader of both files neither. And for a circle: the den lies
+  in the lair and the lair in the den. Each place allows it; a reader of
+  both files neither inside the other and lists the clash.
+- **A thing with no owner of its own** (§6.4) is one that does not act, may
+  not own and names no owner: the rock. Only the owner of the place can
+  make one, and it lies in the place from its making, because it has no
+  owner whose keeping could be its home. The owner of the place moves it,
+  and it is filed as that owner's. It does not leave. Nobody else can put
+  such a thing on the land, because that would make the land's owner the
+  owner of a thing without a signature. A club is not such a thing: it may
+  own, so it is nobody's. Until officers can sign for it (§5.1), a club is
+  known and does nothing.
+
+Then the reader files the present facts in a fresh OntoDAG store:
+
+| Fact | Filed as |
+|---|---|
+| Where an entity is | `in(<place>)` |
+| Its position | `frame(<place>)` with `east(...)`, `north(...)`, `up(...)`, or with `geo(...)` over the Earth (§4.6) |
+| Whose it is | `of(<owner>)` |
+| What it is and can do | `entity`, `place`, `acts`, `can-move`, `can-own` and the like |
+| The role it holds | `guest(<place>)`, `steward(<place>)` or `visitor(<place>)` |
+| Where a door leads | `door` and `to(<place>)` (§7.8) |
+| What the reader could not read | `unread(<place>)` on the log or the request, `doubt(<place>)` on what it puts in doubt (§9) |
+
+A position names its frame. This answers §4.3 and goes one step further:
+with rooms inside a house, `in(house)` with `east(0m..5m)` would still mix
+the rooms, and `frame(hall)` with `east(0m..5m)` does not. The package asks
+for a position only together with its place (`Filed.within`). Each entity's
+founding record is kept with it in the store. An entity that is known but
+outside, and holds no role, is not filed: it is at home (§7.1).
+
+The root of that store names the state and not the history. A bench that
+was moved twice and a bench that was put in the same spot at once give the
+same root.
+
+### 7.6 Removal, home and destroying
+
+**Proposed.** Built on 25 December 2026. This is rule 3 and §7.1 as the
+replay applies them.
+
+- **Home needs no record of its own.** An entity that a place knows, and
+  that is not in it, is at home: in its owner's keeping, or simply outside
+  if it has no owner. So a removal changes one fact, and nothing has to be
+  written anywhere else. In this version a place learns of an entity from a
+  `make` event in its own channel. A log of the owner's own that every
+  place can read comes with Swarm (M2).
+- **Removing a thing** takes it out of the place. It stays its owner's. A
+  guest may bring it back, because her role allows that; an owner who
+  wants it kept out lowers the role or removes the guest.
+- **Removing one who acts** takes out every entity that acts with the same
+  key, withdraws their roles and drops what they had asked for. It also
+  sends home the things whose nearest key is that one: the removed one's
+  own things, and those it holds through a company. Otherwise they would
+  be trapped, and rule 4 says that the owner cannot trap things. What acts
+  with a key of its own, such as the removed one's dog, stays and can
+  leave by itself.
+- **Nothing stays that nobody can take out.** If every key that signs for
+  an entity inside is now removed, the entity goes too. The dog's collar
+  stays while the dog or its owner is in good standing, and goes with the
+  second of them.
+- **A move does not undo a removal.** A guest cannot bring back her
+  helper whom the owner removed. Only the owner lets a removed one back
+  in.
+- **The owner of a place is not removed from it,** and a thing with no
+  owner of its own is not removed either, because it has no home. The
+  owner of the land keeps it or destroys it.
+- **Destroying is for the owner of the entity:** whoever signs for that
+  owner. A helper cannot destroy itself. One who has no owner cannot be
+  destroyed at all in this version. An owner is not destroyed while it
+  owns something, so nothing is left with a destroyed owner. A place and
+  its owner are not destroyed from inside the place. What was destroyed
+  cannot be made again.
+- **Destroyed in one place means destroyed.** A reader of several places
+  files such an entity in none of them and lists the places that still
+  show it.
+
+### 7.7 The removal that wins
+
+**Proposed.** Built on 25 December 2026. This is rule 5 as the replay
+applies it.
+
+The danger is the one that Matrix met. The merge puts events that do not
+know of each other in order by their hashes. Bob, once removed, can keep
+signing events that point only at old history, as if he had not read the
+removal. The merge then puts some of them before the removal, where his
+old role still holds. `tests/test_rule5.py` runs this attack: a removed
+steward goes on giving out roles.
+
+- **A removal names a number.** The owner's removal of one who acts names
+  the number of the last event of that key which the owner accepts. No
+  event of the key with a higher number counts, wherever the merge puts it
+  and whatever it points at. A log is one chain with one event for each
+  number (§7.5), so the number settles exactly what counts. The owner
+  names the last event of the removed one that stands in an unbroken log
+  as the owner has read it. That is not always the highest number read:
+  an author who expects to be removed can publish a far number and leave
+  those below it unsigned, to fill them in later. What the owner had not
+  read does not count.
+- **The bar falls on the key,** under every name it acts by, because the
+  world sees keys (§5.4).
+- **But only on a key that has signed for the entity.** A founding record
+  names a key, and its maker can write in anybody's. A guest's gnome that
+  names Bob's key must not get Bob shut out, and a statue that names the
+  owner's key must not become impossible to remove. So an entity counts as
+  acting with its key only once that key has signed for it as its own: its
+  making, a request, a move or a door. A leaving is no such sign: Bob may
+  take the gnome out without making it his. Until the key has signed, a
+  removal takes the entity out as it takes out a thing and bars no key.
+  Like the owner's word on a role (§7.5), such a removal comes before
+  whatever that key signs that the owner had not read, so the key cannot
+  go on using the role by pointing at older history. If the key signs for
+  the entity later, the removal falls on the key from then on, as far
+  back as the owner named. So the removal of one who acts always names a
+  number, proven or not. And it ends a role that the entity holds from
+  outside the place, or a request that waits for it.
+- **It is read from the owner's log alone.** That log is one chain, so the
+  owner's removals have one order. Which events are shut out follows from
+  that log and from what points at what. It does not depend on where the
+  merge puts an event, so the removed one cannot shift it. A removal needs
+  no more than the owner's signature, and can shut out someone who has not
+  shown up yet.
+- **Only the owner's word brings the removed back:** a new role, or yes to
+  a request made for the removed one. A steward cannot give it. The
+  removed one's events count again from the first that has the owner's
+  word in its past. What the removed one signed before it could have read
+  that word stays dead, even if it is shown later. If the owner removed
+  somebody before they showed up, the place does not know them and there
+  is nobody to hold a role. The owner's word still lets them back: they
+  make themselves known and ask.
+- **Of two removals in a row, the lower number holds.**
+- **A twin signed after the removal undoes nothing.** Two events with one
+  number end a log at that number (§7.5). So a removed steward could sign
+  a second event under the number of an old yes, and the guest whom that
+  yes let in would be out. The owner's removal points at what the owner
+  had read. Of two events with one number, the one in the removal's past
+  stands and the other is left out. If the owner had read both, or
+  neither, the fork ends the log as before.
+- **An accepted event can still fall after the removal** in the merged
+  order, if the owner named it without pointing at it. It finds its author
+  with no standing and does nothing.
+- **The owner's own key cannot be shut out.**
+
+One cost is known. An author who signs two events with one number is shut
+out of the place from that number on (§7.5). A removed author who did so
+cannot be brought back under that key. A way for the owner to pardon such
+a fork can come with a later version of the rules.
+
+### 7.8 Doors
+
+**Proposed.** Built on 25 December 2026. §4.2 names a third relation of a
+place, beside containment and position: a link to another place.
+
+- **A door is a thing in a place that leads to another place.** One more
+  event, `link`, says where. It names the thing and carries the founding
+  record of the other place (§7.3). From that record a reader works out
+  the other place's channel, so the store of one room is enough to find
+  the next.
+- **Whoever may move the thing says where it leads:** the one who signs
+  for it, within their role. A guest may bring a door of her own. A door
+  can be shut, and it leads nowhere once it has left the place.
+- **A door gives no consent.** Going through it is leaving one place and
+  entering the other, under the other place's own rules. Whoever holds no
+  role there has to ask.
+- **Each side of a wall has its own door,** because a thing is in one
+  place at a time.
+- **In the store** a door is filed as `door` and `to(<place>)`. "The doors
+  of the hall" and "what leads to the kitchen" are each one question.
+
+The first world of D19 is a test (`tests/test_two_rooms.py`): Alice's hall
+and kitchen, each five metres wide, with a door in the wall between them.
+Bob is a guest in both and carries his kettle through. Carol is a guest in
+the hall only. The door tells her where the kitchen is, and she is not let
+in.
+
+### 7.9 The command line
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/world.py` and
+`src/swarmverse/cli.py`). D18 lets people in through a command line.
+
+The command `swarmverse` keeps a world in one home directory: the log of
+each author as a record store on disk, the founding records of the
+entities and places that the home knows by name, and the keys of those who
+act from this machine. One command is one signed event, or a view:
+
+- **It writes only what counts.** The command signs a draft, replays the
+  place with it, and appends the event only if it counts. Otherwise it
+  says why and writes nothing. A refused event would do no harm in the
+  log, and it would leave clutter there for good.
+- **It makes known what it needs.** A place learns of an entity from a
+  `make` event in its own channel (§7.6). The command writes that event
+  for an entity and for its owners before it, when the maker's key is in
+  the home.
+- **Going through a door tries the entry first.** A door gives no consent
+  (§7.8), so the command checks that the entry would count before anybody
+  leaves. Nobody is left outside both rooms.
+- **A removal names the last event of the one removed that stands in an
+  unbroken log** at this home (§7.7). With `--last N` the owner names an
+  earlier one, and so also takes back what the removed one did after it.
+- **The keys are plain files.** That is enough for trying the world out,
+  and it is said in the help text. Keys held safely, for instance by the
+  Freedom browser, come with M4.
+
+The text view shows names, positions as people write them (`3m..3.5m`,
+where the store keeps `3m..7/2m`), who is inside and with what role,
+where the doors lead, who waits to be let in and who has been removed.
+When the place is not settled (§9), it says so, and names what was not
+read and whose event pointed at it.
+
+### 7.10 Agents
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/agents.py`). D18
+lets AI agents in through MCP tools.
+
+`swarmverse serve hall kitchen` speaks MCP on standard input and output.
+It hands OntoDAG's own read-only tools the store that the replay files:
+`query`, `describe`, `is_below`, `overlaps` and the rest. So an agent asks
+what a person asks: what is in the hall, what is Bob's, what lies within
+three metres of the west wall, which doors lead to the kitchen. Every
+answer cites the root it was read from, and the server files the places
+again before each message, so the agent reads the world as it stands.
+
+One tool is swarmverse's own. `record` gives what the store keeps with an
+entity: its founding record, for a place its channel and rules, and for a
+door the founding record of the place it leads to. With it an agent can
+follow a door from the store alone.
+
+Started like that, the server only reads. Started with a signer, as in
+`swarmverse serve hall --as helper`, it has one more tool, `act`, which
+takes a command of §7.9 as a list of words and signs with that key. The
+helper of §5.1 is such an agent. The rules of the place decide whether
+what the agent does counts, as they do for a person: what they refuse is
+not written, and the answer says why. Each answer gives the root
+afterwards.
+
+An agent cannot make keys through the server, write files outside the
+world, or sign as anybody else. At a person's keyboard a command also
+signs with other keys in the home when it has to make an entity known
+(§7.9); for an agent it signs with the agent's key alone. The server
+speaks to one program over standard input and output and opens no port,
+so the agent is whoever the key's holder started it for.
+
+### 7.11 A page
+
+**Proposed.** Built on 25 December 2026 (`src/swarmverse/page.py`). A
+first step towards the browser (M4 in the roadmap).
+
+`swarmverse page hall kitchen --out world.html` writes the places as they
+stand into one HTML file: the root, and for each place who owns it, what
+is inside and where, the doors, who waits and who was removed. A place
+with a frame gets a plan, with east to the right and north up. A door
+links to the place it leads to, if that place is on the page.
+
+The file holds no script and fetches nothing, so it opens from a disk as
+it would from Swarm. The same state gives the same bytes, and so on Swarm
+the same address. The page is a view; the state is the root it shows.
+
+Nothing is uploaded yet, and the page has not been tried in the Freedom
+browser.
+
+**A world for porthole.** `swarmverse porthole hall --out world.json`
+writes a place measured in metres in the shape that porthole reads
+(`src/swarmverse/porthole.py`): metres, x to the east, y up, z to the
+south. Each entity with an east and a north range becomes a box. Its
+height is its up range; without one it is drawn as a footprint a tenth of
+a metre thick, since the state does not say how tall it is. The visitor
+starts south of everything and looks north. The shape was read from
+porthole's loader. That loader, `loadWorld` in porthole's
+`src/world/manifest.ts` at commit `2036525`, reads such a file when it is
+run in node. The file has not yet been shown by porthole in a browser.
+
+### 7.12 What the first version leaves out
+
+These are limits of what was built on 25 December 2026, not decisions.
+
+- **"Acts for" as a signed permission** (§5.1). A key signs for its own
+  entity and for what that entity owns, and for nothing else. So a company
+  is signed for by its owner alone, a club with no owner is signed for by
+  nobody, and only the key of a place's owner rules the place.
+- **Speech.** A visitor may speak (rule 2), and no event carries speech
+  yet. ucomm's own messages can carry it in the same channel.
+- **Giving and selling.** An entity keeps the owner it was made with (D16).
+- **A place that lies in several larger places** (§4.2). A place can stand
+  in one larger place as a place (§6.5). A square that lies in a district
+  and in a parish at once would show as a clash.
+- **Claims and time** (§8): observations, descriptions and twins. The
+  Earth's frame is built (§4.6), and nothing is yet pinned to a date.
+- **One log of an owner's own** that every place can read (§7.1). Each
+  place learns of an entity from its own channel.
+- **Recovery from a fork** (§7.7), and a way to end a place.
+- **What the review of 25 December left open.** A second reader, set to
+  break the first version, found sixteen faults. Those that are mended
+  are written into the rules above. These stay.
+  - A steward's word about a guest's role can be dodged as the owner's
+    could: by pointing at older history. Only the owner's word is guarded
+    (§7.5). The owner can always remove.
+  - A fork still ends a log, and with it what others built on the forked
+    events, unless the owner's removal names one of the two (§7.7). So a
+    steward whom nobody removed can undo his own yes.
+  - A guest may bring in a helper of her own that holds no role. It is
+    inside as her thing and can do nothing. Whether one who acts needs
+    the owner's yes for itself is not decided.
+  - A thing whose owner was destroyed in another place is filed with no
+    owner. The owner shows as a clash.
+  - A position may be open at one end, such as `east 5m..`. The page and
+    the world file for porthole draw only what has both ends.
+  - An agent reads a place's store, which holds neither clashes nor
+    refusals. An agent that may act can ask for them in words: `root`
+    lists the clashes and `log` the refusals. One that may only read
+    cannot.
+- **Swarm.** The logs lie in memory or in a directory. Nothing is
+  uploaded, and no key is kept safely.
+- **Replay from the first event, every time.** A reader keeps no state
+  between two readings, and an author replays the place before each
+  event it signs, to know what to point at. Four thousand events take
+  about two seconds to replay on a laptop. A long-lived place will need
+  a state that is kept and carried forward.
+- **Who may look.** Every place is public (§7.2).
 
 ## 8. The real world
 
@@ -500,6 +1089,74 @@ two readers who hold the same history hold the same 32 bytes.
 the places and authors that one reader chose to read. Two readers who
 choose alike hold the same root.
 
+**Unknown is not empty** (D17). Proposed, and built on 25 December 2026
+ahead of the network. A reader who could not read an author's log to the
+end says so when it replays the place. The state then names that log, and
+so does the store: a node for the log is filed under `unread(<place>)`, so
+the root of such a reader cannot be taken for the root of one who read
+everything. What the unread key signs for is shown where it was last
+read, and marked `doubt(<place>)`: the kettle is not known, and it is not
+gone. If the owner's log is the unread one, everything in the place is in
+doubt.
+
+A reader can also see for itself that something is missing, in three
+ways.
+
+It holds an author's fourth event and not the third. The later events then
+wait, and count once the missing one is read. Such a gap puts the author's
+things in doubt only if the author matters in the place: made it, owns it,
+holds a role or has something inside. Otherwise a stranger could change
+the root of any place by publishing a log with a hole in it. A fork is
+different: two events with one number are the author's own doing, and that
+log counts no further (§7.5).
+
+Or it holds an accept and not the request that the accept names. Then
+somebody came in and the reader cannot say who. The store files the
+request's hash under `unread(<place>)`. Only the accept of one who may let
+others in counts for this, so a stranger cannot stir up doubt. A steward
+could, by accepting a request that nobody made; the owner's answer is to
+remove that steward from before the event (rule 5).
+
+Or it holds an event that counts and points at one it has not read. The
+merge puts an event after all it points at, so where this one falls in the
+order is then not known for sure, and neither is what it did. Bob has read
+a stranger's log and his next move points at it. A reader who holds all of
+Alice's and Bob's events, and not the stranger's, may put Bob's move
+before Alice's taking his role away, where a reader who holds everything
+puts it after. So the first reader is not settled: the store files the
+unread event's hash under `unread(<place>)`, and what Bob signs for is in
+doubt. This counts only behind the events of those who matter in the
+place, or did when the event fell. A stranger who points at nothing stirs
+up no doubt. A guest who points at an event that does not exist does: no
+reader can ever read it, and the place would stay unsettled for good. The
+owner's removal ends that, if it names the event before as the last it
+accepts (`swarmverse remove hall bob --last 3`). The pointing event and
+all that Bob signed after it then count for nothing.
+
+The same holds for an event that the rules refused. Alice gives Bob a
+role. A reader who holds her log and not his does not know Bob, and
+refuses her word, where a reader of both logs counts it. Her word points
+at Bob's making, so the first reader sees that it lacks an event, and
+says so.
+
+**What an honest event points at.** The author's own event before it;
+the newest events that count and whose whole past the author has read,
+all of those from people who matter in the place and at most thirty-two
+from strangers; for a yes, the request it answers; and the making of the
+entity that it names, if that making's own past is read. It points at
+nothing else that does not count. Otherwise a stranger's events, which
+not every reader holds, would settle where an honest event falls, and
+three thousand of them would swell the next honest event to 200
+kilobytes. Nobody builds on an event whose own past is unread: a yes
+does not count while that is so of its request, nor a role while it is so
+of the entity's making. A stranger can sign a making that points at
+nothing, and the owner's word about that stranger would otherwise be
+unsure for good.
+
+A place that nobody founded files nothing. If its reader could not read
+all of it, the store files the place alone, marked as in doubt, with what
+was not read.
+
 **Language.** The first version would be in Python, like ucomm and OntoDAG,
 which it builds on.
 
@@ -544,15 +1201,26 @@ there.
 
 ### Smaller points, for when building starts
 
-- ucomm is moving its signing from the `swarm-bee` library to the signer in
-  `swarmfs`, which OntoDAG and recordstore already use (Peter, 24 December
-  2026). Addresses and signatures stay the same, byte for byte, and the
-  end-to-end check runs with either.
-- No package pulls in ucomm, recordstore and OntoDAG together yet. The
-  README says how to run the checks.
-- ucomm's list of channel profiles has no "place". The check leaves the
-  profile unset.
+- ucomm's main branch signs with the signer in `swarmfs`, which OntoDAG
+  and recordstore already use (Peter, 24 December 2026), and since 25
+  December it takes one spelling of a signature. Addresses and signatures
+  stay the same, byte for byte. The ucomm on PyPI (0.0.1) still signs with
+  the `swarm-bee` library.
+- swarmverse's own package pulls in ucomm, recordstore and OntoDAG
+  together. It takes ucomm from GitHub by commit until a ucomm with the new
+  signing is released, and it cannot be released to PyPI itself before
+  that.
+- ucomm's list of channel profiles has no "place". The check and the
+  package leave the profile unset, and the package binds the place's
+  founding record into the channel's id through the nonce (§7.3).
 - The rule that turns one of worldwatch's H3 cells into a rectangle.
+  Built on 25 December 2026 (§4.7).
+- **For M2: a hash does not say whose log holds the event.** A yes names
+  its request by hash, and every event points at others by hash. On Swarm
+  nobody can list the logs of a channel, so a reader who lacks such an
+  event cannot tell where to look for it. An event that answers or points
+  at another author's event should name that author's address too. The
+  first version runs on one machine, where every log is at hand.
 - Whether a person shows one key in every place, or a separate key in each
   so that their visits cannot be linked.
 - OntoDAG's `±` takes the Earth's size for every body, so a position on an
@@ -829,7 +1497,7 @@ changing it (§15).
 
 ## 13. Decisions
 
-All are Peter's, on 24 December 2026.
+All are Peter's: D1 to D28 on 24 December 2026, and D29 on the 25th.
 
 | Id | Decision | Peter's words |
 |---|---|---|
