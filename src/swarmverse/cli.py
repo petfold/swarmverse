@@ -331,7 +331,7 @@ def _serve(world: World, args: argparse.Namespace) -> None:
 # The commands an agent may give through the server: those that act in the
 # world or read it. Not those that make keys or write files elsewhere.
 AGENT_COMMANDS = ("thing", "place", "put", "ask", "accept", "give", "withdraw", "leave",
-                  "remove", "destroy", "door", "go", "look", "log", "where")
+                  "remove", "destroy", "door", "go", "look", "log", "where", "root")
 
 
 def run_as(home: Path, who: str, command: Sequence[str]) -> str:

@@ -971,8 +971,10 @@ These are limits of what was built on 25 December 2026, not decisions.
     owner. The owner shows as a clash.
   - A position may be open at one end, such as `east 5m..`. The page and
     the world file for porthole draw only what has both ends.
-  - An agent reads a place's store and not its clashes or refusals, save
-    through `look` and `log`.
+  - An agent reads a place's store, which holds neither clashes nor
+    refusals. An agent that may act can ask for them in words: `root`
+    lists the clashes and `log` the refusals. One that may only read
+    cannot.
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Who may look.** Every place is public (§7.2).
