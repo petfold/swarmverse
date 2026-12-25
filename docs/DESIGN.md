@@ -1335,8 +1335,8 @@ expects BPS to matter: "It also reduces polling."
 **Accepted (D21).** Peter: "removal to home is agreed". What home means is
 Q14.
 
-Example: a café's owner lets Alice in as a guest, she brings her bench, and
-later the owner removes her.
+Example: the association that owns a shared garden lets Alice in as a
+guest, she brings her bench, and later the association removes her.
 
 Recommendation: yes to all four (§7).
 
@@ -1445,28 +1445,28 @@ public.
 **Decided: the owner's keeping (D29).** Peter chose it on 25 December 2026
 from the three options below.
 
-Example: the owner of a café removes Alice's bench while Alice is away and
-her postage batch has run out.
+Example: the association that owns a shared garden removes Alice's bench
+while Alice is away and her postage batch has run out.
 
 - **A. The owner's keeping.** The bench is in no place. It is with Alice,
   and her own log is its record. For: everyone who can own has a log, so
   every thing has a home from the moment it is made. Removal takes one
-  signature, the café owner's, and never waits for Alice. Against: a thing
+  signature, the garden owner's, and never waits for Alice. Against: a thing
   at home has no position and nobody can see it anywhere, and "in one place
   at a time" gains the exception "or at home".
 - **B. A home place for every owner.** Every owner sets up a place of their
   own, and a removed thing goes there. For: a thing is always in exactly
   one place, with a position, and can be visited. Against: the home place
   can be missing, or unreadable because its rent ran out, and then the
-  café's owner cannot get rid of the bench. Alice could even make her home
-  refuse the bench, and so keep it in the café. Every owner, a company or
+  garden's owner cannot get rid of the bench. Alice could even make her home
+  refuse the bench, and so keep it in the garden. Every owner, a company or
   an AI agent too, must found and pay for a place before owning anything.
 - **C. Both from the start.** The owner's keeping is the floor, and an
   owner may name a home place that is tried first, as LambdaMOO does. For:
   as safe as A, and a removed thing rests somewhere visible when its owner
   has a place. Against: two mechanisms to build and test in the first
   version, and to know where a removed thing is, a reader must replay the
-  home place's log as well as the café's.
+  home place's log as well as the garden's.
 
 Recommendation: A. It is the only choice where removing depends on nobody
 but the remover, and a named home place can be added later without

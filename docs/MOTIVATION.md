@@ -1,10 +1,10 @@
 # Why we build swarmverse
 
-Alice puts a bench in a café. When she comes back next week, the bench is
-where she left it, and it is still hers. A shared virtual world makes the
-same promise. This project's [design record](DESIGN.md) puts it so: "You
-put an object somewhere and it stays there. Otherwise it's not seen as a
-reality."
+Alice puts a bench in a shared garden. When she comes back next week, the
+bench is where she left it, and it is still hers. A shared virtual world
+makes the same promise. This project's [design record](DESIGN.md) puts it
+so: "You put an object somewhere and it stays there. Otherwise it's not
+seen as a reality."
 
 A world on one company's servers keeps that promise only while the company
 chooses to. Microsoft closed AltspaceVR on 10 March 2023. It had told the
@@ -40,13 +40,14 @@ swarmverse would keep signed histories there. Each person or program that
 acts in a place holds a key, and appends signed events to a log of their
 own, kept on a feed. A place is a founding record, those logs, and one
 fixed rule that merges them into a single order. To move her bench, Alice
-adds one event to her log in the café. The bench is hers because her key
+adds one event to her log in the garden. The bench is hers because her key
 alone signs its changes. Any reader can replay the logs in that order and
-work out the café as it stands: what is in it, where, and whose.
+work out the garden as it stands: what is in it, where, and whose.
 
 Two readers who hold the same history reach the same state, down to one
 32-byte hash, in whatever order the events reached them. Alice and Bob need
-not compare their copies of the café bench by bench: they compare 32 bytes.
+not compare their copies of the garden bench by bench: they compare 32
+bytes.
 This may be what sets the design apart, and a check script shows it in
 memory: two authors, seven signed events, two readers who collect them in
 different orders, one hash.
@@ -61,10 +62,11 @@ Storage is rent. Each author pays for their own log, and anyone who holds a
 copy may upload it again and pay instead. If nobody pays, readers can no
 longer read the log, and count what it held as unknown, not as gone.
 
-A place has an owner, who decides who and what comes in and can remove
-both. But to remove is not to delete. A removed bench goes home to its
-owner's keeping, and only its owner can destroy it. No place can trap a
-thing: Alice can always take her bench home.
+A place has an owner: for the shared garden, the association that runs it.
+The owner decides who and what comes in and can remove both. But to remove
+is not to delete. A removed bench goes home to its owner's keeping, and
+only its owner can destroy it. No place can trap a thing: Alice can always
+take her bench home.
 
 Land has an owner too. Whoever founds a world over the Earth owns its land
 and hands out plots. Several such worlds can exist, and each reader chooses
@@ -186,10 +188,10 @@ then a page in a browser and a 3D view. The record also lists risks we
 have not settled, such as harm pinned to real places and data that
 vanishes without notice when its rent runs out.
 
-The test we set ourselves is small. Alice puts her bench in the café and
-comes back a year later. If the design holds, the bench is there, because
-somebody paid its rent, the café's owner let it stay, and nobody but Alice
-could destroy it.
+The test we set ourselves is small. Alice puts her bench in the shared
+garden and comes back a year later. If the design holds, the bench is
+there, because somebody paid its rent, the garden's owner let it stay, and
+nobody but Alice could destroy it.
 
 ## Sources
 
