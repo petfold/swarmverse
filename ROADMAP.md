@@ -225,7 +225,11 @@ The steps follow D27.
 - [ ] worldwatch writes observations as signed, dated claims filed under
       rectangles, with the consent of the Earth's owner (§8, D19).
 - [ ] A reader chooses which worlds to look at, and worlds of unknown
-      owners stay off until the reader turns them on (§12).
+      owners stay off until the reader turns them on (§12). This waits
+      for a way to come across a world unasked. Today a home learns of a
+      place only by founding it or by going to a door that leads there,
+      and each is the reader's own choice. Since 1 January 2027 a home
+      can tell whom it knows: those it has given a name (§7.9).
 - [ ] A first description of a real thing, vouched for by the thing's
       keeper (§8).
 - [ ] A first twin, with its source and rhythm named, and "overdue" shown
