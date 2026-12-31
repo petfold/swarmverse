@@ -613,7 +613,9 @@ def _not_read(request: str, authors: dict[str, str], unbroken: set[str],
     author = authors.get(request)
     if author is None:
         return True
-    return request not in unbroken and stopped[author][1] == MISSING
+    # A log that did not stop has no entry: its event can still be outside
+    # the unbroken log, as a twin that the owner's removal left out.
+    return request not in unbroken and stopped.get(author, (0, ""))[1] == MISSING
 
 
 def last_of(events: Iterable[Envelope], key: str) -> int:
