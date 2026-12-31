@@ -209,7 +209,9 @@ def test_the_order_follows_the_pointers_and_the_owners_log(steps, data) -> None:
     log = sorted((env for env in by_hash.values()
                   if env.author == ALICE_ADDRESS and env.seq <= last),
                  key=lambda env: env.seq)
-    assert len(log) == last >= 2                 # Alice and her hall, at the least
+    # Alice and her hall, at the least: unless a fork ends her own log
+    # before that. Then the hall has no clock, or one of a single event.
+    assert len(log) == last
     pasts: list[set[str]] = []
     for word in log:
         past, todo = {word.event_hash()}, [word.event_hash()]
@@ -221,6 +223,8 @@ def test_the_order_follows_the_pointers_and_the_owners_log(steps, data) -> None:
         assert set(state.order[:len(past)]) == past
         assert state.order[len(past) - 1] == word.event_hash()
         pasts.append(past)
+    if not pasts:
+        return                                   # her log forks at its first event
     past = pasts[data.draw(st.integers(0, len(pasts) - 1))]
     alone = replay(HALL, [by_hash[event] for event in sorted(past)])
     assert alone.order == state.order[:len(past)]
