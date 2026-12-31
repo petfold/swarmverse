@@ -605,7 +605,7 @@ A reader works out a place in four steps.
    the remaining events for each step, and a stranger's chain of four
    thousand events kept it busy for four seconds. A test holds the two to
    the same answer, event for event. One rule below adds to the order:
-   the owner's word on a role comes before what the owner had not read.
+   each event of the owner's comes before all that it had not read.
 4. **The rules.** The reader applies the events in that order. Each one
    counts or is refused, and the reader keeps the reason for each refusal.
 
@@ -644,19 +644,39 @@ The rules as built:
 - **A steward lets others in as visitors or guests.** Only the owner gives
   or changes a role that lets others in, whether by giving a role or by
   saying yes to a request.
-- **The owner's word on a role comes before what the owner had not
-  read.** The merge puts an event after all it points at, and no later
-  than it must. So Bob, a steward whose role Alice took away, could go on
-  using it: he signed events that pointed only at older history, and they
-  fell before her word. When Alice gives Bob a role, takes one away or
-  says yes to his request, her word therefore comes before every event of
-  Bob's key that she had not read, which is every one that is not in her
-  word's past. What she had read keeps the role it was signed with: the
-  guest whom Bob let in while he was a steward stays. It works the other
-  way too: what Bob signed before he read her yes counts with the role.
-  Before this rule, hashes settled which of two such events came first.
-  The rule covers the owner's word alone. A steward's word about a guest
-  falls where the merge puts it.
+- **The owner's log is the place's clock** (D30). Built on 1 January
+  2027, in place of a rule of 25 December that guarded only the owner's
+  word on a role. The merge puts an event after all it points at, and no
+  later than it must. Left at that, whoever signs an event that points
+  only at older history gets it in front of what the owner has said
+  since. Bob has a plot. He could wait until Alice had given Carol the
+  ground next door, and then move his plot across the line in an event
+  that pointed at nothing newer than his own arrival. It would fall
+  before Alice's yes, and Carol would be the one refused. The review of
+  1 January 2027 showed this (§7.12). Nobody can tell when an event was
+  signed. But the owner's log is one chain, and each of its events shows
+  what the owner had read by then: all that is in its past. So each
+  event of the owner's comes before every event that it had not read.
+  - The order up to an event of the owner's is the order of that event's
+    past. Whatever others sign afterwards falls behind it.
+  - Of two events that do not know of each other, the owner's comes
+    first. Hashes used to settle that.
+  - What the owner had read keeps its place: the guest whom Bob let in
+    while he was a steward stays when Alice takes Bob's role away. It
+    works the other way too: what Bob signed before he read Alice's yes
+    comes after it and counts with the role.
+  - An event that the owner has not read counts all the same. It comes
+    after all that the owner has signed so far. The owner's next event
+    either has read it or goes in front of it.
+  - Between two events of the owner's, the merge alone orders what the
+    others sign. There a steward's word about a guest can still be
+    dodged, and one guest can get in front of another (§7.12).
+  - Every event in the owner's unbroken log orders the place, whether
+    the rules take it or refuse it.
+
+  `tests/test_owners_clock.py` runs Bob's attack. A property test in
+  `tests/test_any_order.py` holds the first point on generated
+  histories.
 - **A request does not outlive its use.** One yes answers every request
   that waits for the entity. `leave`, signed for an entity that only
   waits, takes its requests back. Whoever leaves or is removed takes back
@@ -764,9 +784,11 @@ applies it.
 The danger is the one that Matrix met. The merge puts events that do not
 know of each other in order by their hashes. Bob, once removed, can keep
 signing events that point only at old history, as if he had not read the
-removal. The merge then puts some of them before the removal, where his
-old role still holds. `tests/test_rule5.py` runs this attack: a removed
-steward goes on giving out roles.
+removal. The merge alone would put some of them before the removal, where
+his old role still holds. `tests/test_rule5.py` runs this attack: a
+removed steward goes on giving out roles. Two things stop it. The order
+puts what the removal had not read after it (§7.5), where its author is
+out. And the removal names a number.
 
 - **A removal names a number.** The owner's removal of one who acts names
   the number of the last event of that key which the owner accepts. No
@@ -777,7 +799,11 @@ steward goes on giving out roles.
   as the owner has read it. That is not always the highest number read:
   an author who expects to be removed can publish a far number and leave
   those below it unsigned, to fill them in later. What the owner had not
-  read does not count.
+  read does not count. The number does what the order cannot. It lets the
+  owner refuse events that the owner had read. It says which of two
+  events with one number stands. And it keeps dead what the removed one
+  signed while out, if the owner lets them back: with a far number, all
+  of that would count from the owner's new word on.
 - **The bar falls on the key,** under every name it acts by, because the
   world sees keys (§5.4).
 - **But only on a key that has signed for the entity.** A founding record
@@ -788,9 +814,9 @@ steward goes on giving out roles.
   making, a request, a move or a door. A leaving is no such sign: Bob may
   take the gnome out without making it his. Until the key has signed, a
   removal takes the entity out as it takes out a thing and bars no key.
-  Like the owner's word on a role (§7.5), such a removal comes before
-  whatever that key signs that the owner had not read, so the key cannot
-  go on using the role by pointing at older history. If the key signs for
+  Like every event of the owner's (§7.5), such a removal comes before
+  whatever the owner had not read, so the key cannot go on using the
+  role by pointing at older history. If the key signs for
   the entity later, the removal falls on the key from then on, as far
   back as the owner named. So the removal of one who acts always names a
   number, proven or not. And it ends a role that the entity holds from
@@ -817,9 +843,10 @@ steward goes on giving out roles.
   had read. Of two events with one number, the one in the removal's past
   stands and the other is left out. If the owner had read both, or
   neither, the fork ends the log as before.
-- **An accepted event can still fall after the removal** in the merged
-  order, if the owner named it without pointing at it. It finds its author
-  with no standing and does nothing.
+- **An accepted event that the removal had not read comes after it**
+  (§7.5). The owner may name a number higher than the last event that
+  the removal points at. The events in between are accepted by number,
+  find their author with no standing, and do nothing.
 - **The owner's own key cannot be shut out.**
 
 One cost is known. An author who signs two events with one number is shut
@@ -972,12 +999,17 @@ These are limits of what was built on 25 December 2026, not decisions.
 - **What the review of 25 December left open.** A second reader, set to
   break the first version, found sixteen faults. Those that are mended
   are written into the rules above. These stay.
-  - A steward's word about a guest's role can be dodged as the owner's
-    could: by pointing at older history. Only the owner's word is guarded
-    (§7.5). The owner can always remove.
+  - Between two events of the owner's, the merge alone orders what the
+    others sign (§7.5). So a steward's word about a guest's role can be
+    dodged by pointing at older history, and one guest can move a plot in
+    front of another's move, until an event of the owner's has read the
+    word or the move. The owner can always remove.
   - A fork still ends a log, and with it what others built on the forked
     events, unless the owner's removal names one of the two (§7.7). So a
-    steward whom nobody removed can undo his own yes.
+    steward whom nobody removed can undo his own yes. A guest can undo
+    his own move the same way, and so take back ground that the owner
+    has since given to somebody else. `tests/test_owners_clock.py` shows
+    both.
   - A guest may bring in a helper of her own that holds no role. It is
     inside as her thing and can do nothing. Whether one who acts needs
     the owner's yes for itself is not decided.
@@ -1122,16 +1154,18 @@ merge puts an event after all it points at, so where this one falls in the
 order is then not known for sure, and neither is what it did. Bob has read
 a stranger's log and his next move points at it. A reader who holds all of
 Alice's and Bob's events, and not the stranger's, may put Bob's move
-before Alice's taking his role away, where a reader who holds everything
+before the move of another guest, where a reader who holds everything
 puts it after. So the first reader is not settled: the store files the
 unread event's hash under `unread(<place>)`, and what Bob signs for is in
 doubt. This counts only behind the events of those who matter in the
-place, or did when the event fell. A stranger who points at nothing stirs
-up no doubt. A guest who points at an event that does not exist does: no
-reader can ever read it, and the place would stay unsettled for good. The
-owner's removal ends that, if it names the event before as the last it
-accepts (`swarmverse remove hall bob --last 3`). The pointing event and
-all that Bob signed after it then count for nothing.
+place, or did when the event fell. Behind an event of the owner's log it
+always counts, since what the owner had read orders the place (§7.5). A
+stranger who points at nothing stirs up no doubt. A guest who points at
+an event that does not exist does: no reader can ever read it, and the
+place would stay unsettled for good. The owner's removal ends that. An
+honest author points at no event whose past is unread, so no event of
+the owner's has read the pointing event. It comes after the removal,
+with all that Bob signed after it, and counts for nothing.
 
 The same holds for an event that the rules refused. Alice gives Bob a
 role. A reader who holds her log and not his does not know Bob, and
@@ -1497,7 +1531,8 @@ changing it (§15).
 
 ## 13. Decisions
 
-All are Peter's: D1 to D28 on 24 December 2026, and D29 on the 25th.
+All are Peter's: D1 to D28 on 24 December 2026, D29 on the 25th, and D30
+on 1 January 2027.
 
 | Id | Decision | Peter's words |
 |---|---|---|
@@ -1530,6 +1565,7 @@ All are Peter's: D1 to D28 on 24 December 2026, and D29 on the 25th.
 | D27 | Whoever founds a world over the Earth owns its land and hands out plots. Several such worlds can exist (Q12, option A). | "Option A for Earth owner." |
 | D28 | The project is called swarmverse (Q13). | "Change name", after "Is the name metaswarm ok? Maybe swarmverse better?" |
 | D29 | Home is the owner's keeping: a thing at home is in no place, it is with its owner, and it needs nobody's consent (Q14, option A). | Chosen on 25 December 2026: "The owner's keeping". Peter had asked: "removal to home is agreed but it means everything needs a home. Is that a safe assumption?" |
+| D30 | The owner's log is the place's clock: each event of the owner's comes before every event that it had not read (§7.5). | "yes", on 1 January 2027, to Claude's "Shall I build step 1's ordering rule now [...]?" Step 1 was "the owner's log as the place's clock". Of the second review Peter had said: "There are some good ideas here we can adopt, right?" |
 
 Remarks of Peter's that lean one way without deciding:
 

@@ -201,7 +201,9 @@ def test_the_record_must_be_the_places_own() -> None:
 def test_every_reader_hands_the_ground_to_the_same_plot() -> None:
     """Bob's and Carol's requests for the same ground are both accepted, by
     Alice and by a steward who had not seen each other's answer. The
-    channel's order decides, and it is the same for every reader."""
+    order decides, and it is the same for every reader: the owner's event
+    comes before what it had not read (section 7.5), so Alice's yes
+    stands."""
     scene = world()
     asked = scene.write(CAROL_KEY, GLOBE, events.ask(C))
     scene.write(ALICE_KEY, GLOBE, events.accept(asked.event_hash(), role="steward"))
@@ -216,7 +218,7 @@ def test_every_reader_hands_the_ground_to_the_same_plot() -> None:
     first = replay(GLOBE, collected)
     assert reasons(first) == [TAKEN]
     plots = {BOBS.place_id, CAROLS.place_id}
-    assert len(set(first.inside) & plots) == 1
+    assert set(first.inside) & plots == {BOBS.place_id}
     for seed in range(12):
         shuffled = list(collected)
         random.Random(seed).shuffle(shuffled)

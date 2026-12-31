@@ -91,8 +91,8 @@ def attack(last: int | None):  # type: ignore[no-untyped-def]
 
 
 def test_the_removed_cannot_go_on_by_pointing_at_older_history() -> None:
-    """The merge puts some of Bob's late events before the removal, where his
-    old role would still hold. None of them counts."""
+    """The merge alone would put some of Bob's late events before the
+    removal, where his old role would still hold. None of them counts."""
     scene, honest, backdated = attack(last=None)
     assert honest.inside == {BENCH_ID: (("east", "2m..3m"),)} and honest.roles == {}
     state = scene.replay(HALL)
@@ -101,14 +101,23 @@ def test_the_removed_cannot_go_on_by_pointing_at_older_history() -> None:
     assert file([state]).root == file([honest]).root
 
 
-def test_without_the_number_the_merge_alone_would_let_him_through() -> None:
+def test_with_a_far_number_the_order_alone_keeps_him_out() -> None:
     """The same attack against a removal that accepts everything up to a far
-    number: Carol holds the role that Bob gave her after he was removed.
-    This is why a removal names the last event it accepts."""
-    scene, honest, _ = attack(last=1000)
+    number. No number shuts Bob's late events out, and the order does it
+    alone: Alice's removal had read none of them, so each comes after it
+    and finds Bob removed (section 7.5).
+
+    The number still matters when she lets him back. What he signed while
+    he was out then counts, because she accepted it by number: Carol holds
+    the role that Bob gave her after he was removed. This is why a removal
+    names the last event that its signer has read."""
+    scene, honest, backdated = attack(last=1000)
     state = scene.replay(HALL)
-    assert honest.roles == {} and state.roles == {C: "guest"}
-    assert file([state]).root != file([honest]).root
+    assert honest.roles == {} and state.roles == {}
+    assert reasons(state) == [OUT] * len(backdated)
+    assert file([state]).root == file([honest]).root
+    scene.write(ALICE_KEY, HALL, events.give(B, "steward"))
+    assert scene.replay(HALL).roles == {B: "steward", C: "guest"}
 
 
 def test_what_the_owner_had_not_read_does_not_count() -> None:
@@ -230,26 +239,27 @@ def test_a_removal_can_come_before_the_removed_shows_up() -> None:
     assert len(state.counted) == 3               # her two founding events and the removal
 
 
-def test_an_accepted_event_that_falls_after_the_removal_finds_its_author_out() -> None:
+def test_an_accepted_event_that_the_removal_had_not_read_finds_its_author_out() -> None:
     """Alice names Bob's fifth event as the last she accepts, and her removal
-    points at none of his. The merge puts it before some of them. They are
-    accepted by number, and they find Bob with no standing."""
+    has read only his first two. The other three are accepted by number.
+    Each comes after the removal all the same, wherever the merge alone
+    would put it, and finds Bob with no standing."""
     scene = founded()
     scene.write(BOB_KEY, HALL, events.make(BOB))
     asked = scene.write(BOB_KEY, HALL, events.ask(B))
     early = scene.events(HALL)
     scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
-    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
-    scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT))
-    scene.write(BOB_KEY, HALL, events.move(B, at=SPOT))
+    unread = [scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B)),
+              scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT)),
+              scene.write(BOB_KEY, HALL, events.move(B, at=SPOT))]
     removal = scene.write(ALICE_KEY, HALL, events.remove(B, last=5), seen=early)
-    order = [env.event_hash() for env in merge_causal(scene.events(HALL))]
-    after = [env for env in own(scene, BOB_KEY)
-             if order.index(env.event_hash()) > order.index(removal.event_hash())]
-    assert after, "the test needs an accepted event that the merge puts after the removal"
     state = scene.replay(HALL)
+    assert state.bars == {BOB_ADDRESS: [(5, None)]}
     assert state.inside == {} and state.roles == {}
-    assert reasons(state) == [OUT] * len(after)
+    assert [refusal.event for refusal in state.refusals] == [
+        env.event_hash() for env in unread]
+    assert reasons(state) == [OUT] * 3
+    assert state.order.index(removal.event_hash()) < state.order.index(unread[0].event_hash())
 
 
 def test_the_owner_can_take_the_removed_back_by_accepting_a_request() -> None:

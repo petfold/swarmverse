@@ -379,9 +379,12 @@ def test_nobody_builds_on_a_making_whose_past_was_not_read() -> None:
 def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> None:
     """Bob, a guest, signs a move that points at an event which does not
     exist. No reader can ever read it, so the hall would stay unsettled
-    for good. A removal that accepts Bob's events up to the newest leaves
-    it so. One that names the event before the move takes the move back,
-    and the hall is settled again."""
+    for good. Alice's removal takes the move back, and the hall is
+    settled again. A removal that names the event before the move shuts
+    it out by number. One that accepts Bob's events up to the newest
+    still leaves it behind: Alice has not read the move, since nobody
+    points at an event whose past they have not read, so it comes after
+    her removal and finds Bob out (section 7.5)."""
     kettle = KETTLE.entity_id()
     scene = founded()
     scene.write(BOB_KEY, HALL, events.make(BOB))
@@ -398,11 +401,14 @@ def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> N
     assert not state.settled and state.missing == {ghost: {BOB_ADDRESS}}
     assert kettle in state.inside and state.in_doubt(kettle)
     alice = scene.author(ALICE_KEY)
-    kept = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=4), read)])
-    assert not kept.settled and kept.missing == {ghost: {BOB_ADDRESS}}
-    cut = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=3), read)])
-    assert cut.settled and cut.missing == {} and kettle not in cut.inside
-    assert [refusal.event for refusal in cut.refusals] == [move.event_hash()]
+    for last, reason in ((3, "signed after the owner's removal"),
+                         (4, "the author has been removed from the place")):
+        removal = alice.draft(HALL, events.remove(B, last=last), read)
+        assert move.event_hash() not in removal.refs
+        cut = replay(HALL, [*read, removal])
+        assert cut.settled and cut.missing == {} and kettle not in cut.inside
+        assert [(refusal.event, refusal.reason) for refusal in cut.refusals] == [
+            (move.event_hash(), reason)]
 
 
 def test_a_word_about_one_whose_making_was_not_read_leaves_the_reader_unsettled() -> None:

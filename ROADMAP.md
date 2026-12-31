@@ -5,11 +5,11 @@ Claude's proposal for carrying out what is decided. Section numbers (§),
 decisions (D) and questions (Q) point into
 [docs/DESIGN.md](docs/DESIGN.md).
 
-Last updated 25 December 2026.
+Last updated 1 January 2027.
 
 ## Status at a glance
 
-- [ ] **M0: design.** Twenty-nine points decided, no question open. Some
+- [ ] **M0: design.** Thirty points decided, no question open. Some
       sections are still Claude's proposals, and DESIGN.md marks them.
 - [ ] **M1: one world in memory.** Built on 25 December 2026, then
       attacked by a second reader and mended, and waiting for Peter's
@@ -78,6 +78,8 @@ Nothing is waiting for a decision.
 - [x] **D28** The project is called swarmverse (was Q13).
 - [x] **D29** Home is the owner's keeping: in no place, with its owner,
       needing nobody's consent (was Q14, §7.1).
+- [x] **D30** The owner's log is the place's clock: each event of the
+      owner's comes before all that it had not read (§7.5).
 
 ### Done along the way
 
@@ -142,10 +144,14 @@ state (§9).
       faults, each shown by a script. Each is mended in a commit of its
       own, with a test and a rule in DESIGN.md. §7.12 lists what the mends
       leave open.
-- [ ] The points that the review left open (§7.12): a steward's word
-      about a guest's role, a fork that undoes what others built on it,
-      and whether a helper needs the owner's yes for itself. They wait for
-      Peter's word.
+- [x] The owner's log as the place's clock (D30, §7.5). Built on 1
+      January 2027, after a second review showed a guest taking back
+      ground by pointing at older history. A test runs that attack, and a
+      property test holds the order on generated histories.
+- [ ] The points that the reviews left open (§7.12): what others sign
+      between two events of the owner's, a fork that undoes what others
+      built on it, and whether a helper needs the owner's yes for itself.
+      They wait for Peter's word.
 
 ## M2: on Swarm
 

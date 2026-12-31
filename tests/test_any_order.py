@@ -175,19 +175,20 @@ def test_a_stranger_who_holds_no_role_cannot_change_the_root(steps, data) -> Non
 
 
 @settings(max_examples=40, deadline=None)
-@given(steps=STEPS)
-def test_the_order_follows_the_pointers_and_the_owners_word(steps) -> None:  # type: ignore[no-untyped-def]
+@given(steps=STEPS, data=st.data())
+def test_the_order_follows_the_pointers_and_the_owners_log(steps, data) -> None:  # type: ignore[no-untyped-def]
     """The order in which the replay applies the events holds each event
-    that it took once, and each after all that it points at. And each
-    word of the owner's about a role comes before every counting event of
-    that entity's key which the word's past does not hold (section 7.5).
-    The test works the pasts out for itself.
+    that it took once, and each after all that it points at. And the
+    order up to an event of the owner's log is that event's past and
+    nothing else: what the owner had not read comes after it (section
+    7.5). One such event is then replayed with its past alone, which
+    gives the same order: nothing read later changes it. The test works
+    the pasts out for itself.
 
     To every history it adds the case that the rule is for: Alice takes
     Bob's role away, and Bob, who has not read that, leaves. Each of the
-    two events points only at its author's last one. Leaving needs no
-    role, so Bob's event counts wherever it falls. With the rule switched
-    off, this test fails on its first examples."""
+    two events points only at its author's last one. With the rule
+    switched off, this test fails on its first examples."""
     collected = history(steps)
     for key, op in ((ALICE_KEY, events.withdraw(BOB.entity_id())),
                     (BOB_KEY, events.leave(BOB.entity_id()))):
@@ -204,34 +205,25 @@ def test_the_order_follows_the_pointers_and_the_owners_word(steps) -> None:  # t
     by_hash = {env.event_hash(): env for env in collected if env.event_hash() in place}
     for event, env in by_hash.items():
         assert all(place[ref] < place[event] for ref in env.refs if ref in place)
-    broken = {refusal.event for refusal in state.refusals
-              if refusal.reason in (FORKED, LOOSE, MISSING)}
-    counted = set(state.counted)
-    for word, env in by_hash.items():
-        op = events.parse(env.inline)
-        if env.author != ALICE_ADDRESS or word in broken or op is None:
-            continue
-        if op["op"] in (events.GIVE, events.WITHDRAW):
-            entity = op["entity"]
-        elif op["op"] == events.ACCEPT and op["ask"] in by_hash:
-            asked = events.parse(by_hash[op["ask"]].inline)
-            if asked is None or asked["op"] != events.ASK:
-                continue
-            entity = asked["entity"]
-        else:
-            continue
-        record = state.records.get(entity)
-        if record is None or record.key in (None, ALICE_ADDRESS):
-            continue
-        past, todo = {word}, [word]
+    last = last_of(collected, ALICE_ADDRESS)
+    log = sorted((env for env in by_hash.values()
+                  if env.author == ALICE_ADDRESS and env.seq <= last),
+                 key=lambda env: env.seq)
+    assert len(log) == last >= 2                 # Alice and her hall, at the least
+    pasts: list[set[str]] = []
+    for word in log:
+        past, todo = {word.event_hash()}, [word.event_hash()]
         while todo:
             for ref in by_hash[todo.pop()].refs:
                 if ref in by_hash and ref not in past:
                     past.add(ref)
                     todo.append(ref)
-        for event in counted - past:
-            if by_hash[event].author == record.key:
-                assert place[word] < place[event]
+        assert set(state.order[:len(past)]) == past
+        assert state.order[len(past) - 1] == word.event_hash()
+        pasts.append(past)
+    past = pasts[data.draw(st.integers(0, len(pasts) - 1))]
+    alone = replay(HALL, [by_hash[event] for event in sorted(past)])
+    assert alone.order == state.order[:len(past)]
 
 
 def test_the_histories_that_hypothesis_writes_are_not_empty_ones() -> None:

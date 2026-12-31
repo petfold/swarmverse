@@ -2,10 +2,11 @@
 sections 7.5 and 9).
 
 A reader collects the signed events of a place from the logs of its
-authors. `replay` checks them, puts them into the channel's one order, and
-applies them one by one under the rules of the place. What comes out is the
-place as it stands: which entities are known, which are inside and where,
-who holds which role, and which events did not count and why.
+authors. `replay` checks them, puts them into one order, and applies them
+one by one under the rules of the place. The order is the channel's, with
+each event of the owner's ahead of all that it had not read. What comes out
+is the place as it stands: which entities are known, which are inside and
+where, who holds which role, and which events did not count and why.
 
 The result depends only on the set of events, never on the order in which
 the reader collected them."""
@@ -318,14 +319,14 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         named_record = state.records.get(named)
         if named_record is not None and named_record.key == env.author:
             state.proven.add(named)
-    waits = _owners_word_first(place, ordered, ops, unbroken, state.records, state.proven)
-    if waits:
-        ordered = in_order(ordered, waits)
+    log = _owners_log(place, ordered, unbroken, state.records)
+    ordered = in_order(ordered, _after_the_owner(log, ordered))
+    ticks = {env.event_hash() for env in log}
     state.order = [env.event_hash() for env in ordered]
     state.bars = _bars(place, ordered, ops, unbroken, state.records, state.proven)
-    # An event whose whole past is at hand has one place in the order,
-    # whoever merges. The merge puts an event after all it points at, so
-    # one pass in its order finds them.
+    # An event whose whole past is at hand comes after all of that past,
+    # whoever merges. The order puts an event after all it points at, so
+    # one pass finds them.
     whole = state.whole
     for env in ordered:
         if all(ref in whole for ref in env.refs):
@@ -361,8 +362,10 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
         # Whether the rules took the event or refused it, they judged it
         # on what the reader has read. With an unread event in its past,
         # the answer is not known for sure: a role given to one whose
-        # making was not read is refused here and counts elsewhere.
-        if judged and env.event_hash() not in whole:
+        # making was not read is refused here and counts elsewhere. The
+        # same goes for every event of the owner's log, judged or not:
+        # what it had read decides where the others fall.
+        if (judged or env.event_hash() in ticks) and env.event_hash() not in whole:
             blurry.append((env, stood))
     refs = {env.event_hash(): env.refs for env in ordered}
     # A stranger's event may point at anything, and nobody can be made to
@@ -544,73 +547,62 @@ def _late_twins(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op
     return late
 
 
-def _owners_word_first(place: PlaceFounding, events: list[Envelope],
-                       ops: dict[str, Op | None], unbroken: set[str],
-                       records: dict[str, Founding], proven: set[str],
-                       ) -> dict[str, set[str]]:
-    """Rule 2 against backdating: for each word of the owner's about a
-    role, the event that comes after it although it does not point at it.
-
-    The merge puts an event after all it points at and no later than it
-    must. So one whose role the owner took away could go on using it: he
-    signed events that pointed only at older history, and the merge put
-    them before the owner's word. The owner's word about an entity's role
-    (a role given, a role taken away, yes to a request) therefore comes
-    before every event of that entity's key which the owner had not read
-    when giving it. The events that the owner had read are those in the
-    word's past.
-
-    The same goes for the removal of one whose key has never signed for
-    it. Such a removal bars no key (rule 5 falls on a proven key alone),
-    so without this the key could go on using the role that the entity
-    held, by pointing at older history.
-
-    A key's log is one chain, so it is enough to make the first unread
-    event wait. The owner's log is one chain too, and each word's past
-    holds the past of the word before it. So no event can end up waiting
-    for itself: going round such a circle, each of the owner's words would
-    have to come later in the owner's log than the one before."""
+def _owners_log(place: PlaceFounding, events: list[Envelope], unbroken: set[str],
+                records: dict[str, Founding]) -> list[Envelope]:
+    """The events of the place's owner that stand in its unbroken log,
+    oldest first. They are one chain: each points at the one before."""
     owner = records.get(place.owner)
     if owner is None or owner.key is None:
-        return {}
+        return []
+    return sorted((env for env in events
+                   if env.author == owner.key and env.event_hash() in unbroken),
+                  key=lambda env: env.seq)
+
+
+def _after_the_owner(log: list[Envelope], events: list[Envelope]) -> dict[str, set[str]]:
+    """The owner's log is the place's clock: for each event, the event of
+    the owner's that it comes after though it does not point at it. `log`
+    is the owner's unbroken log, oldest first.
+
+    The merge puts an event after all it points at and no later than it
+    must. Left at that, whoever signed an event that pointed only at older
+    history would get it in front of what the owner had said since: a
+    guest could move his plot onto ground that the owner had given to
+    somebody else, and one whose role the owner took away could go on
+    using it. Nobody can tell when an event was signed. But the owner's
+    log is one chain, and each of its events shows what the owner had
+    read by then: all that is in its past. So each event of the owner's
+    comes before every event that it had not read.
+
+    For that, an event waits for the owner's event before the first one
+    that has it in its past, or for the owner's newest if none has. No
+    event can end up waiting for itself. Number each event by the first
+    of the owner's events that has it in its past, itself included, and
+    give those that none has read the number after the last. What an
+    event points at carries the same number or a lower one, and what it
+    waits for carries a lower one. So going round a circle the number
+    could not change, and the events on it would have to point at each
+    other in a circle."""
     by_hash = {env.event_hash(): env for env in events}
-    numbered: dict[str, dict[int, str]] = {}
-    for env in events:
-        if env.event_hash() in unbroken:
-            numbered.setdefault(env.author, {})[env.seq] = env.event_hash()
-    log = sorted((env for env in events
-                  if env.author == owner.key and env.event_hash() in unbroken),
-                 key=lambda env: env.seq)
-    read: dict[str, int] = {}          # the highest number of each key in the past so far
-    past: set[str] = set()
-    waits: dict[str, set[str]] = {}
-    for word in log:
-        op = ops[word.event_hash()]
-        entity: str | None = None
-        if op is not None and op["op"] in (ev.GIVE, ev.WITHDRAW):
-            entity = op["entity"]
-        elif op is not None and op["op"] == ev.REMOVE and op["entity"] not in proven:
-            entity = op["entity"]
-        elif op is not None and op["op"] == ev.ACCEPT:
-            asked = ops.get(op["ask"])
-            entity = asked["entity"] if asked is not None and asked["op"] == ev.ASK else None
-        named = records.get(entity) if entity is not None else None
-        if named is None or named.key is None or named.key == owner.key:
-            continue
-        todo = [word.event_hash()]
+    after: dict[str, set[str]] = {}
+    read: set[str] = set()             # all that the owner's events so far have in their past
+    newest: str | None = None          # the owner's event before `tick`
+    for tick in log:
+        todo = [tick.event_hash()]
         while todo:
             event = todo.pop()
-            if event in past or event not in by_hash:
+            if event in read or event not in by_hash:
                 continue
-            past.add(event)
-            if event in unbroken:
-                author = by_hash[event].author
-                read[author] = max(read.get(author, 0), by_hash[event].seq)
+            read.add(event)
+            if newest is not None:
+                after[event] = {newest}
             todo.extend(by_hash[event].refs)
-        unread = numbered.get(named.key, {}).get(read.get(named.key, 0) + 1)
-        if unread is not None:
-            waits.setdefault(unread, set()).add(word.event_hash())
-    return waits
+        newest = tick.event_hash()
+    if newest is not None:
+        for event in by_hash:
+            if event not in read:
+                after[event] = {newest}
+    return after
 
 
 def _not_read(request: str, authors: dict[str, str], unbroken: set[str],
@@ -688,10 +680,7 @@ def _bars(place: PlaceFounding, ordered: list[Envelope], ops: dict[str, Op | Non
 
     bars: dict[str, list[tuple[int, int | None]]] = {}
     shut: dict[str, int] = {}
-    log = sorted((env for env in ordered
-                  if env.author == owner.key and env.event_hash() in unbroken),
-                 key=lambda env: env.seq)
-    for env in log:
+    for env in _owners_log(place, ordered, unbroken, records):
         op = ops[env.event_hash()]
         if op is None:
             continue
@@ -839,7 +828,7 @@ def _taken(state: State, entity: str, at: Position | None) -> str | None:
     """Why the place `entity` cannot stand at `at`, or None if it can.
 
     In a world over the Earth no two places share ground (decision D27):
-    of two that would, the one that comes first in the channel's order
+    of two that would, the one that comes first in the place's order
     stands. Things may lie anywhere, on a plot or across two."""
     if state.place.frame != EARTH or not at or state.known[entity].place is None:
         return None
