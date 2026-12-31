@@ -115,9 +115,11 @@ class State:
     somebody else's: a removal falls on a key only for a proven entity.
 
     `whole` holds the hashes of the events whose whole past is among the
-    events read. `heads` lists the newest events that a writer who has read
-    all this points at: each counts, is whole, and is pointed at by no
-    other such event. Each comes with its author."""
+    events read. `heads` lists the newest events that count: each is whole,
+    and is pointed at by no other such event. Each comes with its author.
+    `unbroken` holds the hashes of the events that stand in their author's
+    unbroken log. What a writer who has read all this points at is worked
+    out from these: see `newest_read`."""
 
     place: PlaceFounding
     founded: bool = False
@@ -139,6 +141,7 @@ class State:
     proven: set[str] = field(default_factory=set)
     whole: set[str] = field(default_factory=set)
     heads: list[tuple[str, str]] = field(default_factory=list)
+    unbroken: set[str] = field(default_factory=set)
     refusals: list[Refusal] = field(default_factory=list)
     counted: list[str] = field(default_factory=list)
 
@@ -305,6 +308,7 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     if late:
         unbroken, stopped = _unbroken([env for env in ordered if env.event_hash() not in late])
     state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
+    state.unbroken = set(unbroken)
     # A record names a key; only the key's own signature shows that its
     # holder agreed. It agrees by signing for the entity as its own: its
     # making, a request, a move or a door. Not a leaving, which gains
@@ -630,6 +634,81 @@ def last_of(events: Iterable[Envelope], key: str) -> int:
     mine = [env for env in events if env.author == key and _belongs(env, env.channel)]
     unbroken, _ = _unbroken(mine)
     return max((env.seq for env in mine if env.event_hash() in unbroken), default=0)
+
+
+def newest_read(state: State, events: Iterable[Envelope], but: str | None = None) -> list[str]:
+    """What a writer who has read `events` points at, among the events of
+    those who matter in the place: for each of them, the newest event of
+    its unbroken log whose whole past is among `events`. `state` is the
+    replay of `events`. The writer's own address, `but`, is left out: its
+    log is a chain already.
+
+    The owner's log is the place's clock, and what an event of the owner's
+    has in its past is what the owner had read (see `_after_the_owner`).
+    So the writer points at these events themselves, and not only at those
+    that nothing else points at. A stranger can sign an event that points
+    at a guest's newest one, and bury it under more than a writer would
+    point at: the guest's event would then come after the owner's next,
+    though the owner had read it.
+
+    The event may be one that the rules refused. Once an event of the
+    owner's has it in its past, it stays refused; left alone, it would be
+    tried again after every later event of the owner's.
+
+    An event that another of these has in its past already is left out, so
+    that an event does not carry one pointer for everybody in the place.
+    So is one that the writer's own newest event has in its past: the
+    writer points at that event anyway."""
+    taken = set(state.order)
+    by_hash: dict[str, Envelope] = {}
+    for env in events:
+        event = _hash(env)
+        if event is not None and event in taken:
+            by_hash.setdefault(event, env)
+    matters: dict[str, bool] = {}
+    newest: dict[str, Envelope] = {}
+    for event, env in by_hash.items():
+        if env.author == but or event not in state.unbroken or event not in state.whole:
+            continue
+        if env.author not in matters:
+            matters[env.author] = state.standing(env.author)
+        if matters[env.author] and (env.author not in newest
+                                    or env.seq > newest[env.author].seq):
+            newest[env.author] = env
+    place = {event: index for index, event in enumerate(state.order)}
+    chosen: list[str] = []
+    covered: set[str] = set()
+
+    def cover(event: str) -> None:
+        todo = [event]
+        while todo:
+            for ref in by_hash[todo.pop()].refs:
+                if ref in by_hash and ref not in covered:
+                    covered.add(ref)
+                    todo.append(ref)
+
+    own = [env for env in by_hash.values() if env.author == but]
+    last = max((env.seq for env in own), default=0)
+    for env in own:
+        if env.seq == last:
+            cover(env.event_hash())
+    # The order puts an event after all it points at, so going from the
+    # newest back, whatever has an event in its past is met before it.
+    for env in sorted(newest.values(), key=lambda env: place[env.event_hash()], reverse=True):
+        event = env.event_hash()
+        if event not in covered:
+            chosen.append(event)
+            cover(event)
+    return chosen
+
+
+def _hash(env: Envelope) -> str | None:
+    """The hash of `env`, or None for an envelope that has no bytes to hash."""
+    try:
+        digest: str = env.event_hash()
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return None
+    return digest
 
 
 _OWN_WORD = (ev.MAKE, ev.ASK, ev.MOVE, ev.LINK)

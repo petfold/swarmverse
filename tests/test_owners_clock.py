@@ -175,21 +175,113 @@ def test_between_two_events_of_the_owners_the_merge_still_decides() -> None:
     older history. No event of Alice's has read either move, so the merge
     alone orders them: it puts Bob's first, and Carol is the one who finds
     the ground taken. Alice's next event leaves it so. She has read both
-    moves, and nothing in them shows which was signed first."""
+    moves, and nothing in them shows which was signed first. Her event
+    points at both, at the refused one too, so Carol's move stays refused
+    whatever follows."""
     scene = with_two_plots()
     old = scene.events(GLOBE)
     lamp = Founding(maker=CAROL_ADDRESS, name="lamp")
     scene.write(CAROL_KEY, GLOBE, events.make(lamp, owner=C))
     carols = scene.write(CAROL_KEY, GLOBE, events.move(CAROLS.place_id, at=NEXT_DOOR))
     assert scene.replay(GLOBE).inside[CAROLS.place_id] == GLOBE.position(NEXT_DOOR)
-    scene.write(BOB_KEY, GLOBE, events.move(BOBS.place_id, at=ACROSS), seen=old)
-    for _ in range(2):                           # as it stands, and after Alice's next event
+    bobs = scene.write(BOB_KEY, GLOBE, events.move(BOBS.place_id, at=ACROSS), seen=old)
+    for n in range(2):                           # as it stands, and after Alice's next event
         state = scene.replay(GLOBE)
         assert [(refusal.event, refusal.reason) for refusal in state.refusals] == [
             (carols.event_hash(), TAKEN)]
         assert state.inside[BOBS.place_id] == GLOBE.position(ACROSS)
         assert state.inside[CAROLS.place_id] == GLOBE.position(ELSEWHERE)
-        a_lamp(scene)
+        read = a_lamp(scene, n)
+        if n == 0:
+            assert {carols.event_hash(), bobs.event_hash()} <= set(read.refs)
+
+
+def test_an_event_that_was_refused_stays_refused_once_the_owner_has_read_it() -> None:
+    """Bob moves his plot across the line while Alice gives that ground to
+    Carol. Alice's yes comes first, and Bob's move is refused. Later Carol
+    moves away, and Alice makes a lamp known. Bob's old move is not tried
+    again: Alice's events since have it in their past, where it was
+    refused, and Carol can have her ground back. Until an honest event
+    pointed at a refused one, the old move would have counted the moment
+    the ground was free, with nobody signing anything."""
+    scene = with_bobs_plot()
+    asked = carol_asks(scene)
+    before = scene.events(GLOBE)
+    scene.write(ALICE_KEY, GLOBE, events.accept(asked.event_hash()), seen=before)
+    move = scene.write(BOB_KEY, GLOBE, events.move(BOBS.place_id, at=ACROSS), seen=before)
+    lost = [(move.event_hash(), TAKEN)]
+    assert [(r.event, r.reason) for r in scene.replay(GLOBE).refusals] == lost
+    read = a_lamp(scene, 0)
+    assert move.event_hash() in read.refs        # Alice has read it, and says so
+    asked = scene.write(CAROL_KEY, GLOBE, events.ask(C))
+    scene.write(ALICE_KEY, GLOBE, events.accept(asked.event_hash(), role="guest"))
+    scene.write(CAROL_KEY, GLOBE, events.move(CAROLS.place_id, at=ELSEWHERE))
+    a_lamp(scene, 1)
+    state = scene.replay(GLOBE)
+    assert [(r.event, r.reason) for r in state.refusals] == lost
+    assert state.inside[BOBS.place_id] == GLOBE.position(HERE)
+    scene.write(CAROL_KEY, GLOBE, events.move(CAROLS.place_id, at=NEXT_DOOR))
+    state = scene.replay(GLOBE)
+    assert [(r.event, r.reason) for r in state.refusals] == lost
+    assert state.inside[CAROLS.place_id] == GLOBE.position(NEXT_DOOR)
+
+
+def test_strangers_cannot_keep_what_the_owner_has_read_out_of_her_events() -> None:
+    """Carol's plot stands next door to Bob's. Mallory asks for that
+    ground, Carol moves her plot away, and Alice, who has read all that,
+    says yes to Mallory. Strangers who hold no role try to stop her. One
+    signs an event that points at the newest events of the guests, so
+    that nothing else needs to point at them. Thirty-three more sign
+    newer events, so that Alice's yes has no room for the first one's.
+    Were Carol's move not in the past of Alice's yes, it would come after
+    it, and the yes would find the ground taken. Alice's yes points at
+    what she has read of everyone who matters, whatever stands in front."""
+    from cast import MALLORY_ADDRESS, key, person
+    from ucomm.signing import address_of
+
+    plot = PlaceFounding(place=Founding(maker=MALLORY_ADDRESS, name="mallorys-plot"),
+                         owner=MALLORY.entity_id(), frame=LOCAL)
+    scene = with_bobs_plot()
+    asked = carol_asks(scene)
+    scene.write(ALICE_KEY, GLOBE, events.accept(asked.event_hash()))
+    asked = scene.write(CAROL_KEY, GLOBE, events.ask(C))
+    scene.write(ALICE_KEY, GLOBE, events.accept(asked.event_hash(), role="guest"))
+    scene.write(MALLORY_KEY, GLOBE, events.make(MALLORY))
+    scene.write(MALLORY_KEY, GLOBE, events.make(plot.place, owner=MALLORY.entity_id(),
+                                                place=plot))
+    asked = scene.write(MALLORY_KEY, GLOBE, events.ask(plot.place_id, at=NEXT_DOOR))
+    away = scene.write(CAROL_KEY, GLOBE, events.move(CAROLS.place_id, at=ELSEWHERE))
+    before = scene.replay(GLOBE)
+    assert before.refusals == []
+    heads = [event for event, author in before.heads if before.standing(author)]
+    assert away.event_hash() in heads
+
+    def signed(n: int, seq: int, refs: list[str], op: dict) -> Envelope:  # type: ignore[type-arg]
+        signer = key(f"{0xa0 + n:02x}")
+        return sign_envelope(Envelope(
+            channel=GLOBE.channel_id(), author=address_of(signer), seq=seq,
+            kind=EventKind.CONTROL, refs=tuple(sorted(refs)), inline=events.encode(op)), signer)
+
+    def stranger(n: int) -> Founding:
+        return person(f"s{n}", address_of(key(f"{0xa0 + n:02x}")))
+
+    flood = [signed(0, 1, heads, events.make(stranger(0)))]
+    for n in range(1, 34):
+        chain = [signed(n, 1, [], events.make(stranger(n)))]
+        for seq in range(2, 9):                  # deep enough to come after the first one's
+            chain.append(signed(n, seq, [chain[-1].event_hash()],
+                                events.ask(stranger(n).entity_id())))
+        flood += chain
+    scene.written += flood
+    flooded = scene.replay(GLOBE)
+    assert flooded.inside == before.inside and away.event_hash() not in dict(flooded.heads)
+    yes = scene.write(ALICE_KEY, GLOBE, events.accept(asked.event_hash()))
+    assert away.event_hash() in yes.refs and flood[0].event_hash() not in yes.refs
+    state = scene.replay(GLOBE)
+    assert yes.event_hash() in state.counted
+    assert state.inside[plot.place_id] == GLOBE.position(NEXT_DOOR)
+    assert state.inside[CAROLS.place_id] == GLOBE.position(ELSEWHERE)
+    assert state.order.index(away.event_hash()) < state.order.index(yes.event_hash())
 
 
 def test_a_twin_of_an_old_event_still_undoes_it() -> None:

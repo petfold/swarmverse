@@ -677,6 +677,14 @@ The rules as built:
     dodged, and one guest can get in front of another (§7.12).
   - Every event in the owner's unbroken log orders the place, whether
     the rules take it or refuse it.
+  - What the owner has read must then be in the past of the owner's next
+    event. So an honest event points at the newest event that its author
+    has read of everyone who matters in the place, whether the rules
+    took that event or refused it (§9). An event that was refused then
+    stays refused. Left out of the owner's past, it would be tried again
+    after each later event of the owner's: Bob's move, which lost the
+    ground to Carol, would count on the day Carol moved away, with
+    nobody signing anything.
 
   `tests/test_owners_clock.py` runs Bob's attack. A property test in
   `tests/test_any_order.py` holds the first point on generated
@@ -1202,19 +1210,36 @@ refuses her word, where a reader of both logs counts it. Her word points
 at Bob's making, so the first reader sees that it lacks an event, and
 says so.
 
-**What an honest event points at.** The author's own event before it;
-the newest events that count and whose whole past the author has read,
-all of those from people who matter in the place and at most thirty-two
-from strangers; for a yes, the request it answers; and the making of the
-entity that it names, if that making's own past is read. It points at
-nothing else that does not count. Otherwise a stranger's events, which
-not every reader holds, would settle where an honest event falls, and
-three thousand of them would swell the next honest event to 200
-kilobytes. Nobody builds on an event whose own past is unread: a yes
-does not count while that is so of its request, nor a role while it is so
-of the entity's making. A stranger can sign a making that points at
-nothing, and the owner's word about that stranger would otherwise be
-unsure for good.
+**What an honest event points at.** Four things.
+
+- The author's own event before it.
+- Of everyone who matters in the place, the newest event whose whole
+  past the author has read, whether the rules took that event or refused
+  it. One that another of these already has in its past is left out.
+- Of the strangers' events, the newest that count and that no other such
+  event points at, as far as room is left. These two kinds share
+  thirty-two pointers, and only those who matter may take more.
+- For a yes, the request it answers; and the making of the entity that
+  it names, if that making's own past is read.
+
+The second kind is how an author says what it has read, and the owner's
+log orders the place by that (§7.5). Until 1 January 2027 an honest
+event pointed only at the newest events that counted and that nothing
+else pointed at. Strangers could then keep a guest's event out of the
+owner's past. One signed an event that pointed at the guest's newest,
+and thirty-three more signed newer events, so that the owner's next
+event had no room for the first one's. Carol's move away then came
+after Alice's yes to the next comer, which found the ground still taken.
+The review of the rule showed this (§7.12).
+
+An honest event points at no stranger's event that does not count.
+Otherwise a stranger's events, which not every reader holds, would
+settle where an honest event falls, and three thousand of them would
+swell the next honest event to 200 kilobytes. Nobody builds on an event
+whose own past is unread: a yes does not count while that is so of its
+request, nor a role while it is so of the entity's making. A stranger
+can sign a making that points at nothing, and the owner's word about
+that stranger would otherwise be unsure for good.
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what
