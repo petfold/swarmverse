@@ -8,7 +8,12 @@
 
 Everything lives under one home directory: --home, or $SWARMVERSE_HOME, or
 .swarmverse in the user's home. `--as NAME` says who signs; $SWARMVERSE_AS
-gives a default."""
+gives a default.
+
+An entity that was made elsewhere has no name in this home. It is shown,
+and can be named in a command, as its maker's name for it, a tilde and
+digits of its id: `bob~5243eae7`. `swarmverse name bob~5243eae7 bob` gives
+it a name here."""
 
 from __future__ import annotations
 
@@ -28,8 +33,9 @@ from . import events as ev
 from .cells import cell_rectangle
 from .entity import VERBS, Founding
 from .place import AXES, EARTH, ROLES, PositionError
+from .replay import State
 from .spelling import spot as _spot
-from .world import Refused, World, WorldError
+from .world import TILDE, Refused, World, WorldError
 
 Command = Callable[[World, argparse.Namespace], str | None]
 
@@ -161,6 +167,11 @@ def _go(world: World, args: argparse.Namespace) -> str:
     return f"{_who(args)} went through {args.door} into {there}{company}"
 
 
+def _name(world: World, args: argparse.Namespace) -> str:
+    name = world.name_as(args.entity, args.name)
+    return f"this home now knows {args.entity} as {name}"
+
+
 def _look(world: World, args: argparse.Namespace) -> str:
     founding = world.place(args.place)
     state = world.state(args.place)
@@ -214,11 +225,7 @@ def _look(world: World, args: argparse.Namespace) -> str:
         lines += ["", "known here and at home"]
         lines += [f"  {name} ({owner}'s)" for name, owner in home]
     if not state.settled:
-        holders: dict[str, str] = {}
-        for name in world.names("entities"):
-            key = world.entity(name).key
-            if key is not None:
-                holders.setdefault(key, name)
+        holders = _holders(world, state)
         lines += ["", "not settled: this home has not read everything"]
         for event, keys in sorted(state.missing.items()):
             who = ", ".join(sorted(holders.get(key, key[:8]) for key in keys))
@@ -233,11 +240,7 @@ def _look(world: World, args: argparse.Namespace) -> str:
 def _log(world: World, args: argparse.Namespace) -> str:
     state = world.state(args.place)
     refused = {refusal.event: refusal.reason for refusal in state.refusals}
-    authors: dict[str, str] = {}
-    for name in world.names("entities"):
-        key = world.entity(name).key
-        if key is not None:
-            authors.setdefault(key, name)
+    authors = _holders(world, state)
     lines = []
     counted = set(state.counted)
     read = world.events(args.place)
@@ -289,16 +292,18 @@ def _find(world: World, args: argparse.Namespace) -> str:
     def spelt(term: str) -> str:
         def node(match: re.Match[str]) -> str:
             name = match.group(1)
-            if name in world.names("entities"):
+            if name in world.names("entities") or TILDE in name:
                 return f"({world.entity(name).node()})"
+            if name in world.names("places"):       # a place that the home has learned of
+                return f"({world.place(name).place.node()})"
             return match.group(0)
-        return re.sub(r"\(([a-z0-9-]+)\)", node, term)
+        return re.sub(r"\(([a-z0-9~-]+)\)", node, term)
 
     try:
-        found = filed.names(*(spelt(term) for term in args.terms))
+        found = filed.find(*(spelt(term) for term in args.terms))
     except ValueError as exc:
         raise WorldError(str(exc)) from exc
-    return "\n".join(found) if found else "nothing"
+    return "\n".join(sorted(world.name_of(entity) for entity in found)) if found else "nothing"
 
 
 def _page(world: World, args: argparse.Namespace) -> str:
@@ -382,6 +387,24 @@ def _who(args: argparse.Namespace) -> str:
     return who
 
 
+def _holders(world: World, state: State) -> dict[str, str]:
+    """Who acts with each key: those whose key this home holds, and then
+    the entities of the place whose key has itself signed for them. A
+    founding record alone proves nothing, whatever name the home has given
+    its entity: its maker may have named somebody else's key."""
+    holders: dict[str, str] = {}
+    mine = set(world.names("keys"))
+    for name in world.names("entities"):
+        key = world.entity(name).key
+        if key is not None and name in mine:
+            holders.setdefault(key, name)
+    for entity in sorted(state.proven):
+        key = state.records[entity].key
+        if key is not None:
+            holders.setdefault(key, world.name_of(entity))
+    return holders
+
+
 def _at(text: str | None) -> dict[str, str] | None:
     """`east=1m..2m,north=0m..1m` as a position. A rectangle on the Earth
     holds a comma of its own: `geo=47.49..47.50,19.03..19.05`."""
@@ -414,7 +437,8 @@ def _said(world: World, op: ev.Op) -> str:
     if kind == ev.MAKE:
         founding: Founding = ev.founding_of(op)
         owner = f", {world.name_of(op['owner'])}'s" if op["owner"] else ""
-        return f"make {founding.name}{owner}" + (", a place" if op["place"] else "")
+        return (f"make {world.name_of(founding.entity_id())}{owner}"
+                + (", a place" if op["place"] else ""))
     if kind == ev.ACCEPT:
         return f"accept {op['ask'][:8]}" + (f" as {op['role']}" if op["role"] else "")
     name = world.name_of(op["entity"])
@@ -508,6 +532,10 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("door")
     sub.add_argument("--with", dest="take", nargs="+", default=[], metavar="THING",
                      help="things to take along")
+    sub = add("name", _name, "give an entity that was made elsewhere a name in this home",
+              signed=False)
+    sub.add_argument("entity", help="as the views spell it, like bob~5243eae7")
+    sub.add_argument("name", nargs="?", help="the name here (default: its maker's name for it)")
     sub = add("look", _look, "see a place as it stands", signed=False)
     sub.add_argument("place")
     sub = add("log", _log, "the events of a place in order, and whether each counts",

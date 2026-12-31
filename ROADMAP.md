@@ -197,6 +197,12 @@ reached (Q20).
       out of reach on Swarm comes with the two boxes above.
 - [ ] A second party uploads a log again under a batch of its own, and the
       log returns at the same addresses (D17).
+- [x] Two homes on one machine reach the same root for the same place.
+      Each holds one person's key, and they hand each other only the
+      place's founding record and their own logs, as folders (§7.9).
+      Built on 1 January 2027. A home shows what others made by its
+      maker's name and digits of its id, and can give it a name of its
+      own.
 - [ ] Two machines reach the same root for the same place.
 - [ ] A place shows when its rent has lapsed (§12).
 - [ ] Hints over BPS, through ucomm's path for hints (D20). This needs a

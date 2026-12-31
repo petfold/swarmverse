@@ -39,6 +39,12 @@ def is_address(value: object) -> bool:
     return isinstance(value, str) and hex_bytes(value, 20) is not None
 
 
+def is_name(value: object) -> bool:
+    """True iff `value` can be an entity's name: 1 to 32 lower-case letters,
+    digits or hyphens, starting with a letter and not ending with a hyphen."""
+    return isinstance(value, str) and _NAME.fullmatch(value) is not None
+
+
 def is_id(value: object) -> bool:
     """True iff `value` is spelt like an entity's id: 64 lower-case hex digits."""
     return isinstance(value, str) and _ID.fullmatch(value) is not None
@@ -63,7 +69,7 @@ class Founding:
         """Raise FoundingError unless this record is well formed."""
         if not is_address(self.maker):
             raise FoundingError("maker must be an address: 40 lower-case hex digits")
-        if not isinstance(self.name, str) or _NAME.fullmatch(self.name) is None:
+        if not is_name(self.name):
             raise FoundingError(
                 "name must be 1 to 32 lower-case letters, digits or hyphens, "
                 "starting with a letter and not ending with a hyphen"
