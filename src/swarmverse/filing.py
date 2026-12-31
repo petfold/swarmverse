@@ -11,7 +11,7 @@ How a fact is filed:
 
     where an entity is        in(<place>)
     its position              frame(<place>) and east(...), north(...), up(...)
-    whose it is               of(<owner>)
+    whose it is               owned-by(<owner>)
     what it is                entity, place, acts, can-move, can-own, ...
     the role it holds         guest(<place>), steward(<place>), visitor(<place>)
     where a door leads        door and to(<place>)
@@ -53,7 +53,7 @@ CIRCLE = "inside itself: a circle of places"
 # frame, the kinds, and one relation for each role. Only entities are filed
 # under `entity`, so asking for `entity` lists them and nothing else.
 DECLARATIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("of", ("transitive-dimension",)),          # whose it is; carries through
+    ("owned-by", ("transitive-dimension",)),    # whose it is; carries through
     ("frame", ("graph-dimension",)),            # the frame a position is read in
     *((axis, ("linear-dimension(length)", "signed-dimension")) for axis in AXES[LOCAL]),
     ("entity", ()),
@@ -105,7 +105,7 @@ class Filed:
 
     def find(self, *terms: str) -> list[str]:
         """The ids of the entities filed under all of `terms`, such as
-        `in(<place>)` and `of(<owner>)`, sorted by the name they are filed
+        `in(<place>)` and `owned-by(<owner>)`, sorted by the name they are filed
         under."""
         ids = {name: entity for entity, name in self.nodes.items()}
         found = sorted(item.name for item in self.dag.get(list(terms)) if item.name in ids)
@@ -212,7 +212,7 @@ def file(states: Iterable[State]) -> Filed:
                 facts[name].add("acts")
             (owner,) = owners[entity] if len(owners[entity]) == 1 else (None,)
             if owner is not None:
-                facts[name].add(f"of({node(owner)})")
+                facts[name].add(f"owned-by({node(owner)})")
         return name
 
     meta: dict[str, dict[str, Any]] = {}
@@ -250,7 +250,7 @@ def file(states: Iterable[State]) -> Filed:
                 and land_owner not in gone):
             # A thing with no owner of its own belongs to the owner of the
             # place it lies in (section 6.4).
-            terms.add(f"of({node(land_owner)})")
+            terms.add(f"owned-by({node(land_owner)})")
 
     # A place that another place knows as a place, and that this reader has
     # not replayed: the store says that it is a place and keeps its record,

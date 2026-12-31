@@ -57,8 +57,8 @@ def test_a_company_owns_and_its_owner_signs_for_it() -> None:
     state = scene.replay(HALL)
     assert state.refusals == [] and BENCH_ID in state.inside
     filed = file([state])
-    assert filed.names(f"of({ACME.node()})") == ["bench"]
-    assert filed.names(f"of({ALICE.node()})") == ["acme", "bench", "hall"]
+    assert filed.names(f"owned-by({ACME.node()})") == ["bench"]
+    assert filed.names(f"owned-by({ALICE.node()})") == ["acme", "bench", "hall"]
 
 
 def test_an_entity_keeps_the_owner_it_was_made_with() -> None:
@@ -135,8 +135,8 @@ def test_at_most_one_owner_across_places() -> None:
     both = file([hall_scene.replay(HALL), kitchen_scene.replay(KITCHEN)])
     assert both.clashes == (Clash(TWO_OWNERS, BENCH_ID, tuple(sorted([A, ACME.entity_id()]))),)
     assert both.names(f"in({KITCHEN_NODE})") == ["bench"]
-    assert "bench" not in both.names(f"of({ALICE.node()})")
-    assert not any(term.startswith("of(") for term in both.dag.parents_of(BENCH.node()))
+    assert "bench" not in both.names(f"owned-by({ALICE.node()})")
+    assert not any(term.startswith("owned-by(") for term in both.dag.parents_of(BENCH.node()))
 
 
 def test_no_owner_in_one_place_and_an_owner_in_another_is_a_clash_too() -> None:
@@ -158,7 +158,7 @@ def test_places_that_agree_do_not_clash() -> None:
     kitchen_scene.write(ALICE_KEY, KITCHEN, events.move(LAMP_ID, at=SPOT))
     both = file([hall_scene.replay(HALL), kitchen_scene.replay(KITCHEN)])
     assert both.clashes == ()
-    assert both.names(f"of({ALICE.node()})") == ["bench", "hall", "kitchen", "lamp"]
+    assert both.names(f"owned-by({ALICE.node()})") == ["bench", "hall", "kitchen", "lamp"]
 
 
 def test_a_local_position_needs_its_place() -> None:

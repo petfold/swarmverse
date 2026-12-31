@@ -85,7 +85,7 @@ def test_the_owner_of_the_world_hands_out_a_plot() -> None:
     filed = file([state])
     assert filed.names("place", f"in({GLOBE_NODE})") == ["bobs-plot"]
     assert filed.names("place", "geo(47..48,19..20)") == ["bobs-plot"]
-    assert filed.names(f"of({BOB.node()})") == ["bobs-plot"]
+    assert filed.names(f"owned-by({BOB.node()})") == ["bobs-plot"]
     kept = filed.dag.nodes[BOBS_NODE].metadata
     assert kept["channel"] == BOBS.channel_id() and kept["frame"] == "local"
 

@@ -9,7 +9,7 @@ Last updated 1 January 2027.
 
 ## Status at a glance
 
-- [ ] **M0: design.** Thirty points decided, no question open. Some
+- [ ] **M0: design.** Thirty-one points decided, no question open. Some
       sections are still Claude's proposals, and DESIGN.md marks them.
 - [ ] **M1: one world in memory.** Built on 25 December 2026, then
       attacked by a second reader and mended, and waiting for Peter's
@@ -80,6 +80,8 @@ Nothing is waiting for a decision.
       needing nobody's consent (was Q14, §7.1).
 - [x] **D30** The owner's log is the place's clock: each event of the
       owner's comes before all that it had not read (§7.5).
+- [x] **D31** The relation that files an entity under its owner is called
+      `owned-by` (§5.6).
 
 ### Done along the way
 
@@ -118,7 +120,7 @@ state (§9).
       and withdraw a role, destroy (§7.4). An author signs them into a log
       of its own, one for each place, kept in the author's record store.
 - [x] Replay: the channel's order, then the present facts, then an OntoDAG
-      store with `in`, `of` and positions, then a root (§7.5, §9).
+      store with `in`, `owned-by` and positions, then a root (§7.5, §9).
 - [x] The world's own rules, checked at replay: one place at a time, at
       most one owner, and only what may own owns (§4.3, §5.6, §6.3, §7.5).
       Where places that are read together disagree about an entity, neither

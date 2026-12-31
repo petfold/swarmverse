@@ -48,7 +48,7 @@ def test_it_lies_in_the_place_from_its_making_and_is_the_land_owners() -> None:
     assert state.landbound(ROCK_ID) and state.known[ROCK_ID].owner is None
     assert state.owner_of(ROCK_ID) == A
     filed = file([state])
-    assert filed.names(f"of({ALICE.node()})") == ["hall", "rock"]
+    assert filed.names(f"owned-by({ALICE.node()})") == ["hall", "rock"]
     assert filed.names(f"in({HALL.place.node()})") == ["rock"]
 
 
@@ -112,7 +112,7 @@ def test_what_acts_is_nobodys_for_standing_on_the_land() -> None:
     state = with_guest().replay(HALL)
     assert B in state.inside and not state.landbound(B) and state.owner_of(B) is None
     filed = file([state])
-    assert "bob" not in filed.names(f"of({ALICE.node()})")
+    assert "bob" not in filed.names(f"owned-by({ALICE.node()})")
 
 
 def test_a_club_is_not_a_rock() -> None:
@@ -137,7 +137,7 @@ def test_the_same_rock_in_two_rooms_is_filed_in_neither() -> None:
     kitchen.write(ALICE_KEY, KITCHEN, events.make(ROCK))
     both = file([hall.replay(HALL), kitchen.replay(KITCHEN)])
     assert [clash.what for clash in both.clashes] == ["in two places at once"]
-    assert "rock" not in both.names(f"of({ALICE.node()})")
+    assert "rock" not in both.names(f"owned-by({ALICE.node()})")
     assert both.names("entity") == ["alice", "hall", "kitchen", "rock"]
 
 

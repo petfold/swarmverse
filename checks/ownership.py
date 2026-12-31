@@ -1,5 +1,5 @@
-"""Ownership written like containment: a second transitive relation, `of`,
-beside `in`.  An entity with no owner is one filed under no `of(...)`.
+"""Ownership written like containment: a second transitive relation, `owned-by`,
+beside `in`.  An entity with no owner is one filed under no `owned-by(...)`.
 
 Needs OntoDAG (pip install ontodag):  python checks/ownership.py
 Results as of OntoDAG 0.35.1 are in docs/DESIGN.md, section 6."""
@@ -20,32 +20,32 @@ def names(items):
 
 d = OntoDAG()
 prelude.apply(d)
-attempt("declare `of` as a transitive relation, like `in`",
-        lambda: d.put("of", ["transitive-dimension"]))
+attempt("declare `owned-by` as a transitive relation, like `in`",
+        lambda: d.put("owned-by", ["transitive-dimension"]))
 for kind in ("agent", "place"):
     d.put(kind, [])
 
 # an agent with no owner, an agent she owns, and what each owns
-d.put("alice", ["agent"])                      # no owner: filed under no of(...)
-d.put("helper", ["agent", "of(alice)"])        # an owned agent
-d.put("room", ["place", "of(alice)"])
-d.put("bench", ["of(helper)", "in(room)"])     # owned by the owned agent
-d.put("lamp", ["of(alice)", "in(room)"])
+d.put("alice", ["agent"])                      # no owner: filed under no owned-by(...)
+d.put("helper", ["agent", "owned-by(alice)"])        # an owned agent
+d.put("room", ["place", "owned-by(alice)"])
+d.put("bench", ["owned-by(helper)", "in(room)"])     # owned by the owned agent
+d.put("lamp", ["owned-by(alice)", "in(room)"])
 d.put("bob", ["agent"])
-d.put("kettle", ["of(bob)", "in(room)"])       # a guest's thing in Alice's room
+d.put("kettle", ["owned-by(bob)", "in(room)"])       # a guest's thing in Alice's room
 
-attempt("everything of Alice's, through her agent too: get of(alice)",
-        lambda: names(d.get(["of(alice)"])))
-attempt("what in Alice's room is not hers: get in(room) of(bob)",
-        lambda: names(d.get(["in(room)", "of(bob)"])))
-attempt("is the bench Alice's in the end? is_below(bench, of(alice))",
-        lambda: d.is_below("bench", "of(alice)"))
-attempt("is the kettle Alice's? is_below(kettle, of(alice))",
-        lambda: d.is_below("kettle", "of(alice)"))
-attempt("the agents that someone owns: get agent of(alice)",
-        lambda: names(d.get(["agent", "of(alice)"])))
-attempt("ownership in a circle is refused: put alice under of(helper)",
-        lambda: d.put("alice", ["of(helper)"]))
-attempt("a thing with two unrelated owners: put lamp under of(bob)",
-        lambda: d.put("lamp", ["of(bob)"]))
+attempt("everything of Alice's, through her agent too: get owned-by(alice)",
+        lambda: names(d.get(["owned-by(alice)"])))
+attempt("what in Alice's room is not hers: get in(room) owned-by(bob)",
+        lambda: names(d.get(["in(room)", "owned-by(bob)"])))
+attempt("is the bench Alice's in the end? is_below(bench, owned-by(alice))",
+        lambda: d.is_below("bench", "owned-by(alice)"))
+attempt("is the kettle Alice's? is_below(kettle, owned-by(alice))",
+        lambda: d.is_below("kettle", "owned-by(alice)"))
+attempt("the agents that someone owns: get agent owned-by(alice)",
+        lambda: names(d.get(["agent", "owned-by(alice)"])))
+attempt("ownership in a circle is refused: put alice under owned-by(helper)",
+        lambda: d.put("alice", ["owned-by(helper)"]))
+attempt("a thing with two unrelated owners: put lamp under owned-by(bob)",
+        lambda: d.put("lamp", ["owned-by(bob)"]))
 print("lamp is filed under:", sorted(p.name for p in d.nodes["lamp"].parents))

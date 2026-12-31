@@ -46,11 +46,11 @@ def test_an_agent_asks_what_is_in_a_place_and_whose_it_is() -> None:
     inside = tool(server, "query", terms=[f"in({HALL_NODE})"])
     assert inside["items"] == [BOB.node(), HALL_DOOR.node(), KETTLE.node()]
     assert inside["root"] == root                    # every answer cites its root
-    bobs = tool(server, "query", terms=[f"in({HALL_NODE})", f"of({BOB.node()})"])
+    bobs = tool(server, "query", terms=[f"in({HALL_NODE})", f"owned-by({BOB.node()})"])
     assert bobs["items"] == [KETTLE.node()]
     assert tool(server, "query", terms=["place"])["items"] == [HALL_NODE, KITCHEN_NODE]
     assert tool(server, "is_below", sub=HALL_DOOR.node(),
-                sup=f"of({ALICE.node()})")["result"] is True
+                sup=f"owned-by({ALICE.node()})")["result"] is True
     assert tool(server, "about")["store"] == "house"
 
 

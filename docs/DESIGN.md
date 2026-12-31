@@ -311,10 +311,10 @@ that are Claude's:
 
 `checks/capacities.py` files the eight examples of §5.1 in OntoDAG 0.35.1.
 "Acts" and "may own" are two ordinary categories, and the owner is a
-relation `of(...)` beside `in(...)`. The three facts stay separate, and
-"everything that acts and is Alice's" is one question. OntoDAG lets a bone
-be filed as a dog's, so "only what may own can own" is a rule the world
-adds.
+relation `owned-by(...)` beside `in(...)`. The three facts stay separate,
+and "everything that acts and is Alice's" is one question. OntoDAG lets a
+bone be filed as a dog's, so "only what may own can own" is a rule the
+world adds. Until 1 January 2027 the relation was called `of` (D31).
 
 ## 6. Ownership
 
@@ -718,7 +718,7 @@ Then the reader files the present facts in a fresh OntoDAG store:
 |---|---|
 | Where an entity is | `in(<place>)` |
 | Its position | `frame(<place>)` with `east(...)`, `north(...)`, `up(...)`, or with `geo(...)` over the Earth (§4.6) |
-| Whose it is | `of(<owner>)` |
+| Whose it is | `owned-by(<owner>)` |
 | What it is and can do | `entity`, `place`, `acts`, `can-move`, `can-own` and the like |
 | The role it holds | `guest(<place>)`, `steward(<place>)` or `visitor(<place>)` |
 | Where a door leads | `door` and `to(<place>)` (§7.8) |
@@ -1553,7 +1553,7 @@ changing it (§15).
 ## 13. Decisions
 
 All are Peter's: D1 to D28 on 24 December 2026, D29 on the 25th, and D30
-on 1 January 2027.
+and D31 on 1 January 2027.
 
 | Id | Decision | Peter's words |
 |---|---|---|
@@ -1587,6 +1587,7 @@ on 1 January 2027.
 | D28 | The project is called swarmverse (Q13). | "Change name", after "Is the name metaswarm ok? Maybe swarmverse better?" |
 | D29 | Home is the owner's keeping: a thing at home is in no place, it is with its owner, and it needs nobody's consent (Q14, option A). | Chosen on 25 December 2026: "The owner's keeping". Peter had asked: "removal to home is agreed but it means everything needs a home. Is that a safe assumption?" |
 | D30 | The owner's log is the place's clock: each event of the owner's comes before every event that it had not read (§7.5). | "yes", on 1 January 2027, to Claude's "Shall I build step 1's ordering rule now [...]?" Step 1 was "the owner's log as the place's clock". Of the second review Peter had said: "There are some good ideas here we can adopt, right?" |
+| D31 | The relation that files an entity under its owner is called `owned-by`. It was `of`. | "owned-by is better than of, true." Peter had asked: "You introduce the dimension \"of()\" here for property. But isn't OntoDAG (or its pack) a more suitable place for it?" |
 
 Remarks of Peter's that lean one way without deciding:
 

@@ -89,7 +89,7 @@ def test_going_through_the_door(run) -> None:  # type: ignore[no-untyped-def]
     assert ok(run, "go hall-door --with kettle --as bob") == (
         "bob went through hall-door into kitchen with kettle")
     assert ok(run, "where kettle") == "kettle is in kitchen"
-    assert ok(run, "find hall kitchen --where of(bob) in(kitchen)") == "kettle"
+    assert ok(run, "find hall kitchen --where owned-by(bob) in(kitchen)") == "kettle"
     assert ok(run, "find hall kitchen --where door") == "hall-door"
     assert ok(run, "find hall kitchen --where acts in(hall)") == "nothing"
     assert ok(run, "root hall kitchen") == World(run.home).filed("hall", "kitchen").root

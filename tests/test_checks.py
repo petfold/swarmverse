@@ -79,17 +79,18 @@ def test_space_as_ontodag_gives_it(capsys: pytest.CaptureFixture[str]) -> None:
 def test_ownership_written_like_containment(capsys: pytest.CaptureFixture[str]) -> None:
     """docs/DESIGN.md, section 6.3."""
     out = run("ownership", capsys)
-    out.ok("declare `of` as a transitive relation, like `in`")
-    assert out.ok("everything of Alice's, through her agent too: get of(alice)") == [
-        "bench", "helper", "lamp", "of(helper)", "room",
+    out.ok("declare `owned-by` as a transitive relation, like `in`")
+    assert out.ok("everything of Alice's, through her agent too: get owned-by(alice)") == [
+        "bench", "helper", "lamp", "owned-by(helper)", "room",
     ]
-    assert out.ok("what in Alice's room is not hers: get in(room) of(bob)") == ["kettle"]
-    assert out.ok("is the bench Alice's in the end? is_below(bench, of(alice))") is True
-    assert out.ok("is the kettle Alice's? is_below(kettle, of(alice))") is False
-    assert out.refused("ownership in a circle is refused: put alice under of(helper)")
+    assert out.ok("what in Alice's room is not hers: get in(room) owned-by(bob)") == ["kettle"]
+    assert out.ok("is the bench Alice's in the end? is_below(bench, owned-by(alice))") is True
+    assert out.ok("is the kettle Alice's? is_below(kettle, owned-by(alice))") is False
+    assert out.refused("ownership in a circle is refused: put alice under owned-by(helper)")
     # OntoDAG takes two owners for one thing (the world adds "at most one")
-    out.ok("a thing with two unrelated owners: put lamp under of(bob)")
-    assert out.after("lamp is filed under:") == "['in(room)', 'of(alice)', 'of(bob)']"
+    out.ok("a thing with two unrelated owners: put lamp under owned-by(bob)")
+    assert out.after("lamp is filed under:") == (
+        "['in(room)', 'owned-by(alice)', 'owned-by(bob)']")
 
 
 def test_three_separate_facts_about_an_entity(capsys: pytest.CaptureFixture[str]) -> None:
@@ -109,12 +110,12 @@ def test_three_separate_facts_about_an_entity(capsys: pytest.CaptureFixture[str]
         "bench": (False, False, True),
         "rock": (False, False, False),
     }
-    assert out.ok("what acts and is Alice's: get acts of(alice)") == ["helper", "rex"]
-    assert out.ok("everything of Alice's, also through her company: get of(alice)") == [
+    assert out.ok("what acts and is Alice's: get acts owned-by(alice)") == ["helper", "rex"]
+    assert out.ok("everything of Alice's, also through her company: get owned-by(alice)") == [
         "acme", "bench", "helper", "rex",
     ]
     # OntoDAG lets a bone be a dog's (the world adds "only what may own owns")
-    out.ok("OntoDAG itself lets a thing be filed as an animal's: put bone under of(rex)")
+    out.ok("OntoDAG itself lets a thing be filed as an animal's: put bone under owned-by(rex)")
 
 
 def test_the_stack_end_to_end_in_memory(capsys: pytest.CaptureFixture[str]) -> None:
