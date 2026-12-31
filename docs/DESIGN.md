@@ -979,7 +979,7 @@ run in node. The file has not yet been shown by porthole in a browser.
 
 ### 7.12 What the first version leaves out
 
-These are limits of what was built on 25 December 2026, not decisions.
+These are limits of what is built, not decisions.
 
 - **"Acts for" as a signed permission** (§5.1). A key signs for its own
   entity and for what that entity owns, and for nothing else. So a company
@@ -1021,6 +1021,27 @@ These are limits of what was built on 25 December 2026, not decisions.
     refusals. An agent that may act can ask for them in words: `root`
     lists the clashes and `log` the refusals. One that may only read
     cannot.
+- **What the review of 1 January 2027 found.** A second review, by
+  another reader, named two faults. Both were tried against the code, and
+  both held.
+  - *Backdating.* Whoever pointed only at older history got an event in
+    front of what the owner had said since. The owner's log now orders
+    the place (§7.5, D30), which mends this as far as the owner had read.
+    What it leaves is listed above: the merge still orders what others
+    sign between two events of the owner's, and a fork still undoes what
+    was built on it.
+  - *A log that lapses.* An honest event points at the newest events of
+    those who matter in the place, and at a stranger's newest (§9). If
+    one of those logs can no longer be read, a new reader cannot tell
+    where the events that point at it fall, nor any event built on
+    those. So a guest whose log lapses keeps out, for every new reader,
+    whoever came in after. So does a stranger who signs one event and
+    lets it lapse. The reader is told that the place is not settled, and
+    nothing that the owner signs can settle it. What helps today is the
+    log itself: whoever kept a copy may publish it again (D17).
+    `tests/test_unread.py` pins both cases. The review proposes a cure,
+    which is not decided: now and then the owner signs the state as it
+    stands, and a new reader starts from there.
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Replay from the first event, every time.** A reader keeps no state

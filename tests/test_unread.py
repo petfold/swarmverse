@@ -15,6 +15,8 @@ from cast import (
     BOB,
     BOB_ADDRESS,
     BOB_KEY,
+    CAROL,
+    CAROL_KEY,
     HALL,
     KETTLE,
     MALLORY,
@@ -481,3 +483,77 @@ def test_a_role_is_refused_while_the_makings_own_past_is_unread() -> None:
     assert state.settled and state.out == {MALLORY_ADDRESS}
     assert [refusal.event for refusal in state.refusals] == [
         loose.event_hash(), asked.event_hash()]
+
+
+# --- a log that lapses, and who came in after it ------------------------------------
+
+def _carol_comes_in_last():  # type: ignore[no-untyped-def]
+    """Alice's hall. Bob comes in as a guest. Mallory, a stranger, makes
+    herself known and is never let in. Bob makes his kettle known, and that
+    event points at Mallory's, as an honest event points at a stranger's
+    newest. Then Carol comes in as a guest: her making points at Bob's
+    newest event. Returns the scene and Mallory's and Carol's makings."""
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    mallorys = scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    kettle = scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
+    carols = scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(CAROL.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    assert mallorys.event_hash() in kettle.refs and kettle.event_hash() in carols.refs
+    return scene, mallorys, carols
+
+
+def test_a_guests_lapsed_log_keeps_out_whoever_came_in_after_it() -> None:
+    """What the first version leaves open (section 7.12). Bob's log lapses.
+    A new reader holds every event of Alice's and Carol's. It cannot count
+    Bob, and it cannot count Carol either, though Alice said yes to her:
+    Carol's making points at an event of Bob's, so where her events fall
+    is not known. The reader is told that it is not settled. No new word
+    of Alice's or Carol's helps, because Carol's log is one chain and all
+    of it hangs on the event that is out of reach. What helps is Bob's
+    log: anyone who kept a copy may publish it again (D17)."""
+    C = CAROL.entity_id()
+    scene, _, _ = _carol_comes_in_last()
+    full = scene.replay(HALL)
+    assert full.settled and full.roles == {B: "guest", C: "guest"}
+
+    def held():  # type: ignore[no-untyped-def]
+        return [env for env in scene.events(HALL) if env.author != BOB_ADDRESS]
+
+    state = replay(HALL, held())
+    assert state.inside == {} and state.roles == {} and not state.settled
+    assert [refusal.reason for refusal in state.refusals] == [NO_REQUEST, PAST_UNREAD]
+    assert len(state.unmet) == 2 and list(state.missing.values()) == [{ALICE_ADDRESS}]
+    scene.write(ALICE_KEY, HALL, events.give(C, "steward"))
+    scene.write(CAROL_KEY, HALL, events.leave(C))
+    again = scene.write(CAROL_KEY, HALL, events.ask(C))
+    scene.write(ALICE_KEY, HALL, events.accept(again.event_hash(), role="guest"))
+    state = replay(HALL, held())
+    assert state.inside == {} and state.roles == {} and not state.settled
+    assert [refusal.reason for refusal in state.refusals] == [
+        NO_REQUEST, PAST_UNREAD, MAKING_UNREAD, PAST_UNREAD]
+    back = scene.replay(HALL)
+    assert back.settled and back.refusals == []
+    assert back.roles == {B: "guest", C: "guest"} and C in back.inside
+
+
+def test_a_strangers_lapsed_log_keeps_out_whoever_came_in_after_it() -> None:
+    """The same with a stranger's log (section 7.12). Mallory signed one
+    event and holds no role. A new reader who cannot read it still counts
+    Bob, who came in before. It cannot count Carol, who came in after an
+    event of Bob's that points at Mallory's. So one event of anybody's,
+    left to lapse, keeps later comers out for every new reader, until
+    somebody who kept it publishes it again."""
+    C = CAROL.entity_id()
+    scene, mallorys, _ = _carol_comes_in_last()
+    state = replay(HALL, [env for env in scene.events(HALL) if env.author != MALLORY_ADDRESS])
+    assert set(state.inside) == {B} and state.roles == {B: "guest"}
+    assert [refusal.reason for refusal in state.refusals] == [PAST_UNREAD]
+    assert not state.settled
+    assert state.missing == {mallorys.event_hash(): {ALICE_ADDRESS, BOB_ADDRESS}}
+    assert state.in_doubt(KETTLE_ID) and not state.in_doubt(BENCH_ID)
+    full = scene.replay(HALL)
+    assert full.settled and full.roles == {B: "guest", C: "guest"}
