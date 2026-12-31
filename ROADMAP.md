@@ -9,13 +9,17 @@ Last updated 1 January 2027.
 
 ## Status at a glance
 
-- [ ] **M0: design.** Thirty-one points decided, no question open. Some
-      sections are still Claude's proposals, and DESIGN.md marks them.
+- [ ] **M0: design.** Thirty-one points decided. Seven questions are
+      open, put on 1 January 2027 after a second review (Q15 to Q21).
+      Some sections are still Claude's proposals, and DESIGN.md marks
+      them.
 - [ ] **M1: one world in memory.** Built on 25 December 2026, then
-      attacked by a second reader and mended, and waiting for Peter's
-      review: the choices made in building and mending it are proposals
-      (DESIGN.md §7.3 to §7.12). One box is open, a "place" profile in
-      ucomm, which lies in another repository.
+      attacked by a second reader and mended. A review of 1 January 2027
+      named two more faults: one is mended (D30) and one stays (§7.12).
+      The choices made in building and mending are proposals (DESIGN.md
+      §7.3 to §7.12). Two boxes are open: a "place" profile in ucomm,
+      which lies in another repository, and the points that the reviews
+      left open.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
 - [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
@@ -31,7 +35,22 @@ Last updated 1 January 2027.
 
 ### To decide
 
-Nothing is waiting for a decision.
+Seven questions wait for Peter. DESIGN.md §11 puts each with an example,
+the options and a recommendation.
+
+- [ ] **Q15** Does an event that the owner had read stand against a later
+      twin? Recommended: yes.
+- [ ] **Q16** Should the owner sign checkpoints that a new reader starts
+      from? Recommended: yes, with two limits.
+- [ ] **Q17** Should an honest event stop pointing at strangers' events?
+      Recommended: yes, decided together with Q20.
+- [ ] **Q18** Does giving come next? Recommended: design it next.
+- [ ] **Q19** Can a place be closed, so that only those inside read it?
+      Recommended: yes, after M2.
+- [ ] **Q20** On Swarm, how are a place's logs found and its owner
+      reached? Recommended: through the owner's log, and a doorbell.
+- [ ] **Q21** Should OntoDAG's pack declare `owned-by`, and not
+      swarmverse? Recommended: yes, in two steps.
 
 ### Decided
 
@@ -150,16 +169,24 @@ state (§9).
       January 2027, after a second review showed a guest taking back
       ground by pointing at older history. A test runs that attack, and a
       property test holds the order on generated histories.
+- [x] The second fault of that review pinned by tests as it stands: a
+      log that lapses keeps out whoever came in after it (§7.12).
 - [ ] The points that the reviews left open (§7.12): what others sign
       between two events of the owner's, a fork that undoes what others
-      built on it, and whether a helper needs the owner's yes for itself.
-      They wait for Peter's word.
+      built on it (Q15), a log that lapses (Q16, Q17), and whether a
+      helper needs the owner's yes for itself. They wait for Peter's
+      word.
 
 ## M2: on Swarm
 
 The Bee node used for this work is on mainnet, with real funds. Buying or
 topping up a postage batch happens only on Peter's word, and every upload
 waits for a batch that Peter names.
+
+Three open questions bear on this milestone and are best answered before
+the logs take their form on Swarm: checkpoints (Q16), pointers at
+strangers' events (Q17), and how a place's logs are found and its owner
+reached (Q20).
 
 - [ ] recordstore's Bee store and feed pointer in place of the in-memory
       store, with the code above them unchanged (§9).

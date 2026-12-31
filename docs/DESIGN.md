@@ -1,13 +1,17 @@
 # swarmverse: design so far
 
-Status: draft of 25 December 2026. Claude wrote it from the design
-conversation with Peter of 24 and 25 December. The first version, which
-runs on one machine with nothing on a network, was built on 25 December
-(M1 in the roadmap); §7.3 to §7.12 describe it, and every choice made in
-building it is marked as proposed. The same night a second reader was set
-to break it. The faults it found are mended, the rules that came of that
-are proposals too, and §7.12 lists what stays open. Until 24 December
-2026 the project was called "metaswarm" (D28).
+Status: draft of 1 January 2027. Claude wrote it from the design
+conversation with Peter of 24 and 25 December 2026 and 1 January 2027.
+The first version, which runs on one machine with nothing on a network,
+was built on 25 December (M1 in the roadmap); §7.3 to §7.12 describe it,
+and every choice made in building it is marked as proposed. The same
+night a second reader was set to break it. The faults it found are
+mended, the rules that came of that are proposals too, and §7.12 lists
+what stays open. On 1 January 2027 a review by another reader named two
+more faults. A rule that Peter agreed to mends one (D30). The other
+stays, and §11 puts the questions that the review and Peter's remarks of
+that day raise. Until 24 December 2026 the project was called
+"metaswarm" (D28).
 
 Each section says how firm it is:
 
@@ -1009,7 +1013,8 @@ These are limits of what is built, not decisions.
     steward whom nobody removed can undo his own yes. A guest can undo
     his own move the same way, and so take back ground that the owner
     has since given to somebody else. `tests/test_owners_clock.py` shows
-    both.
+    both. Q15 asks whether an event that the owner had read should stand
+    against its twin.
   - A guest may bring in a helper of her own that holds no role. It is
     inside as her thing and can do nothing. Whether one who acts needs
     the owner's yes for itself is not decided.
@@ -1041,7 +1046,9 @@ These are limits of what is built, not decisions.
     log itself: whoever kept a copy may publish it again (D17).
     `tests/test_unread.py` pins both cases. The review proposes a cure,
     which is not decided: now and then the owner signs the state as it
-    stands, and a new reader starts from there.
+    stands, and a new reader starts from there (Q16). For the stranger's
+    case there is a smaller one: honest events stop pointing at
+    strangers' events (Q17).
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Replay from the first event, every time.** A reader keeps no state
@@ -1049,7 +1056,8 @@ These are limits of what is built, not decisions.
   event it signs, to know what to point at. Four thousand events take
   about two seconds to replay on a laptop. A long-lived place will need
   a state that is kept and carried forward.
-- **Who may look.** Every place is public (§7.2).
+- **Who may look.** Every place is public (§7.2). Q19 asks whether a
+  place can be closed.
 
 ## 8. The real world
 
@@ -1250,9 +1258,215 @@ Facts about Swarm that shape this, checked on 24 December 2026:
 
 ## 11. Open questions
 
-None is open. Q2 to Q13 were answered on 24 December 2026 and Q14 on the
-25th. They are kept at the end of this section, because the reasons are
-there.
+Seven are open: Q15 to Q21, put on 1 January 2027 after the second
+review and Peter's remarks of that day. Q2 to Q13 were answered on 24
+December 2026 and Q14 on the 25th. They are kept at the end of this
+section, because the reasons are there.
+
+### Open
+
+#### Q15. Does an event that the owner had read stand against a later twin?
+
+**Open.**
+
+Example: Bob moves his plot away, and Alice, who has read that, gives
+Carol the ground that he left. Bob then signs a second event under the
+number of his move. Two events with one number end Bob's log at that
+number (§7.5). So his move no longer counts, his plot never left, and
+Alice's yes to Carol finds the ground taken
+(`tests/test_owners_clock.py`). A removal has a rule for this already
+(§7.7): of two such events, the one that the removal had read stands.
+
+- **A. The one that the owner read first stands.** Of two events with one
+  author and one number, the one that an earlier event of the owner's log
+  has in its past counts, and the other is left out. If one event of the
+  owner's read both, or none read either, the fork ends the log as now.
+  For: it is D30 applied to twins, so that what the owner had read stays,
+  in its place and in its author's log. No new kind of event. The
+  removal's rule becomes a case of it. Against: a fork then costs its
+  author nothing, where today it costs the rest of the log. And it is one
+  more rule that reads the owner's log.
+- **B. As now.** A fork ends the log, and the owner's answer is to remove
+  its author and name the event to keep. For: nothing to build. Against:
+  until the owner sees the fork and removes, it has undone what others
+  built on the old event. The cost of a fork does not deter the one who
+  forks to get exactly that.
+- **C. Wait for the owner's checkpoint** (Q16), which would name the last
+  event counted for each author. For: one mechanism for forks and for
+  lapsed logs. Against: between two checkpoints the hole stays, and Q16
+  is the larger step.
+
+Recommendation: A. It closes the last way that Claude knows in which a
+guest can change what the owner had read, and the removal already works
+so.
+
+#### Q16. Should the owner sign checkpoints that a new reader starts from?
+
+**Open.** The review of 1 January 2027 proposes it.
+
+Example: Bob, a guest, lets his log lapse. A new reader can no longer
+count Carol, who came in after him (§7.12). And every reader replays a
+place from its first event, every time, however long it has lived.
+
+- **A. A checkpoint.** Now and then the owner signs an event that names
+  the state as it stands: the root of the store, a record of what the
+  replay must carry on with (who is inside and where, the roles, the
+  requests that wait, who is shut out), and for each author the number
+  and hash of the last event that counted. A reader may start from a
+  checkpoint and then needs only the events after it. For: a log that
+  lapsed before the checkpoint no longer matters to a new reader. The
+  replay stays short. It fits D30, since the owner's log is the clock
+  already and a checkpoint is one of its events. Against: a reader who
+  starts there takes the owner's word for all that came before, and an
+  owner could sign a state that never was. Two limits would have to
+  hold. A checkpoint is never the proof of whose a thing is: each
+  entity's making, signed by its maker, travels with the checkpoint and
+  is checked as now. And whoever holds the older logs can replay them
+  and show that a checkpoint is false. It is a new kind of event, a new
+  record with one spelling to keep, and the first thing in swarmverse
+  that a reader does not check in full.
+- **B. No checkpoint.** Anyone may publish a log again (D17). The owner,
+  or any guest, keeps a copy of each log that their events point at, and
+  pays to keep it readable. For: nothing new to trust. Against: whoever
+  cares must hold and pay for every log since the founding, the replay
+  grows without end, and a log that nobody kept is lost with all that
+  was built on it.
+
+Recommendation: A, with both limits, and D17 as it is: a reader who
+holds the old logs still checks everything. It can be built in memory,
+like the first version, before M2 puts the logs where they can lapse.
+
+#### Q17. Should an honest event stop pointing at strangers' events?
+
+**Open.**
+
+Example: Mallory holds no role. She signs one event. Bob's next event
+points at it, because an honest event points at the newest of the
+strangers' events, up to thirty-two (§9). Carol comes in after that.
+Mallory lets her event lapse. A new reader cannot count Carol (§7.12).
+
+- **A. Stop.** An honest event points at its author's previous event, at
+  the newest events of those who matter in the place, at the request it
+  answers and at the making of the entity it names. For: a stranger can
+  no longer keep anybody out with one event. Events get smaller, and the
+  limit of thirty-two goes. Since D30 the order does not need these
+  pointers: a stranger's event gets its place when the owner or a
+  steward answers it. Against: nothing in the logs of those inside then
+  leads to a stranger's request. The owner must learn of it some other
+  way. On Swarm that way is needed in any case (Q20).
+- **B. As now.** For: whoever reads the logs of those inside finds the
+  strangers' events through them. Against: the fault stays.
+
+Recommendation: A, decided together with Q20.
+
+#### Q18. Does giving come next?
+
+**Open.** Peter, on 1 January 2027: "property ownership can be more
+complex than write permissions I think". Peter had asked what is left
+for the project if authority is no more than permission to write. The
+review of that day answers that property is the heart of swarmverse, and
+a world one use of it. D16 says: one owner for life, and no giving yet.
+
+Example: Alice gives her bench to Bob.
+
+- **A. Design giving next, and build it in memory before M2.** For: a
+  thing that changes hands and stays one thing is what a shared document
+  with permissions does not give. The questions it raises shape the
+  logs, so they cost less to answer before the logs are on Swarm: where
+  a gift is recorded so that every place sees it (§7.12, "one log of an
+  owner's own"), and what happens when Alice gives the bench twice.
+  Against: it reverses D16. A bench given twice needs one order of its
+  owners, which no single place has; §6.6 expects a chain for sale.
+- **B. M2 first.** For: the first version reaches Swarm sooner, and
+  giving is designed with real logs at hand. Against: the form of the
+  logs may have to change afterwards.
+
+Recommendation: A, as design before building: the questions that giving
+raises, put one at a time.
+
+#### Q19. Can a place be closed, so that only those inside read it?
+
+**Open.** Peter, on 1 January 2027: "And you get “read permission”
+(i.e. you hear things) simply by being in a place. So the owner can
+control who can come into a room (or region) and that implies other
+permissions." And: "People in a room should know who is in the room I
+think. Usually". Today every place is public (§7.2).
+
+Example: Alice's hall is closed. Bob is let in, and reads what is said
+there and who is there. Mallory, outside, reads nothing.
+
+- **A. A choice at the founding: open or closed.** An open place is as
+  now. In a closed one the events are encrypted to those who hold a role.
+  Reading follows the role, so the key changes only when the owner signs
+  a yes or a removal. Who is inside is known to those inside and to
+  nobody else. For: it is how a room works, and being let in then means
+  something for reading too. Against: every author's log must be
+  encrypted to a group that changes. On Swarm each publisher grants
+  access to their own uploads (ACT), and taking it away works only for
+  what comes later. A reader outside cannot check a closed place at all,
+  so its root says something only to those inside.
+- **B. Every place stays open for now.** For: nothing to build. Against:
+  nothing private can be put in a place.
+
+Recommendation: A, after M2, when the logs are on Swarm and ACT can be
+tried with real nodes. Until then B is what is built.
+
+#### Q20. On Swarm, how are a place's logs found and its owner reached?
+
+**Open.** M2 needs both. Nobody can list the logs of a channel on Swarm
+(see the smaller points below).
+
+Example: Carol has never been in Alice's hall. She signs a request. Alice
+must learn of it, and a reader who opens the hall later must find
+Carol's log.
+
+- **A. The owner's log leads to the others, and a doorbell takes the
+  requests.** A pointer names the author's address and the event's number
+  beside its hash, so that a reader who holds one event can fetch what it
+  points at. Since D30 every event that comes before an event of the
+  owner's is in that event's past. So a reader who starts from the
+  owner's log learns of every author who matters, and reads each of
+  their logs to its end. A stranger's request goes to one address that
+  anyone may write to and the owner reads: the place's doorbell. On
+  Swarm that is a GSOC. For: no list of members beside the history
+  itself. Against: every pointer grows by an address and a number, and
+  an open doorbell can be flooded.
+- **B. The owner keeps a signed list of the authors' addresses.** For:
+  one fetch gives every log. Against: a second record that can disagree
+  with the events, and it does nothing for a stranger's request.
+
+Recommendation: A, to be tried against a real node before it is fixed.
+Claude has not checked how a GSOC behaves when many write to it, nor
+what a pointer with an address costs in ucomm's envelope.
+
+#### Q21. Should OntoDAG's pack declare `owned-by`, and not swarmverse?
+
+**Open.** Peter, on 1 January 2027: "You introduce the dimension
+\"of()\" here for property. But isn't OntoDAG (or its pack) a more
+suitable place for it?" The name is decided (D31). Where it is declared
+is not.
+
+Today swarmverse declares nineteen names in every store before any fact
+(`DECLARATIONS` in `src/swarmverse/filing.py`), and `owned-by` is one.
+
+- **A. OntoDAG's `core` pack declares `owned-by`, and swarmverse's other
+  names become a pack of their own.** For: in OntoDAG the name is the
+  identity. Two projects that both file "owned by Alice" reach the same
+  bytes only if they use one name, declared one way, and ownership is
+  not swarmverse's alone. A pack has a version, so a store can say which
+  names it was written with. Against: OntoDAG's prelude is kept small on
+  purpose, so it would be the pack and not the prelude. A place's root
+  then depends on the pack's version, which its founding record must fix
+  as it fixes the registry's (§7.3). And one of swarmverse's names, `to`,
+  is declared otherwise by another user of OntoDAG and would have to be
+  renamed first.
+- **B. swarmverse keeps declaring it.** For: nothing outside this
+  repository changes. Against: the next project that files ownership
+  picks a name of its own, and the two stores do not meet.
+
+Recommendation: A, in two steps: `owned-by` into the `core` pack, then
+swarmverse's own names as a pack. Both steps change OntoDAG's repository
+and wait for Peter's word.
 
 ### Smaller points, for when building starts
 
@@ -1600,6 +1814,16 @@ Remarks of Peter's that lean one way without deciding:
 - On consensus: "we may use the underlying blockchain (Gnosis chain now but
   there has been a decision to move Swarm to Ethereum.)"
 - On storage: "Would you use recordstore? It has a memory version"
+- On what the project is for, 1 January 2027: "So if authority is write
+  permission and can be solved without a world, what is left for this
+  project? How much does the spatial metaphor matter? And property
+  ownership can be more complex than write permissions I think" (Q18).
+- On reading, the same day: "And you get “read permission” (i.e. you
+  hear things) simply by being in a place", and "People in a room should
+  know who is in the room I think. Usually" (Q19).
+- On distance, the same day: "A room is well defined. A more open space
+  has degrees of distance. Or even a room can have some concept of
+  distance. Maybe that is for later and let's start with what is simple."
 
 ## 14. Withdrawn
 
@@ -1636,7 +1860,9 @@ No order, and nothing here is decided.
   animal. Both are a change of owner.
 - Finding strangers' things at a spot. Swarm can say what a known author
   wrote, not who wrote about a place.
-- Private places, by encryption.
+- Private places, by encryption (Q19).
+- Distance inside a place, and what can be heard from how far. Peter:
+  "Maybe that is for later and let's start with what is simple."
 - Rules that a place can program. Until then, behaviour comes from agents
   that hold keys and write through the same logs as people.
 - Geometry, and porthole as its view.
