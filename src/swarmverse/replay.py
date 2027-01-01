@@ -464,21 +464,32 @@ def _belongs(env: Envelope, channel: str) -> bool:
     stranger, and it may be anything: whatever its fields hold, the answer
     is yes or no, and never an error.
 
-    What the event says travels as bytes. ucomm hashes and signs bytes as
-    their hex text, so an envelope that carries that text in their place
-    has the hash and the signature of the real event, and says nothing
-    that the rules can read. No stored log can hold one. Built by hand, it
-    must not stand in for the real event."""
+    The fields that the rules read must hold plain values (`_plain`)."""
+    return _plain(env, channel) and _signed(env)
+
+
+def _plain(env: Envelope, channel: str) -> bool:
+    """Do the fields of `env` that the rules read hold plain values of this
+    channel: text for the channel, the author and each pointer, a whole
+    number for the event's number, bytes for what it says?
+
+    ucomm hashes and signs an envelope in its written form, and more than
+    one value is written the same way: bytes and their hex text, a number
+    and a named constant that stands for it, bytes of a kind that gives
+    another hex text than its own. An envelope built by hand from such
+    values has the hash and the signature of a real event, and the rules
+    would read something else in it, or nothing. No stored log can hold
+    one. Only a value of the plain type itself is taken, so such an
+    envelope cannot stand in for the real event."""
     return (
-        env.channel == channel
+        type(env.channel) is str and env.channel == channel
         and env.kind is EventKind.CONTROL
-        and isinstance(env.inline, bytes)
-        and isinstance(env.author, str)
-        and isinstance(env.seq, int) and not isinstance(env.seq, bool)
+        and type(env.inline) is bytes
+        and type(env.author) is str
+        and type(env.seq) is int
         and 1 <= env.seq <= MAX_SEQ
-        and isinstance(env.refs, tuple | list)
-        and all(isinstance(ref, str) for ref in env.refs)
-        and _signed(env)
+        and type(env.refs) in (tuple, list)
+        and all(type(ref) is str for ref in env.refs)
     )
 
 
@@ -713,9 +724,12 @@ def newest_read(state: State, events: Iterable[Envelope], but: str | None = None
     So is one that the writer's own newest event has in its past: the
     writer points at that event anyway."""
     taken = set(state.order)
+    channel = state.place.channel_id()
     by_hash: dict[str, Envelope] = {}
     for env in events:
-        event = _hash(env)
+        # Only what the replay itself could have taken: an envelope built
+        # by hand can have the hash of an event and other fields.
+        event = _hash(env) if _plain(env, channel) else None
         if event is not None and event in taken:
             by_hash.setdefault(event, env)
     matter = state.those_who_matter() | set(also)

@@ -505,6 +505,44 @@ def test_an_event_that_carries_its_bytes_as_text_is_left_out() -> None:
     assert replay(HALL, [*rest, alias]) == replay(HALL, rest)
 
 
+def test_an_event_built_from_values_that_are_not_plain_is_left_out() -> None:
+    """Other values than hex text are written as a real event's are. Here
+    the bytes are of a kind that gives the real event's hex text and holds
+    other words: a role of steward for Mallory where Alice made a bench.
+    The hash is the real event's, and the signature verifies. It is left
+    out, so no reader takes Mallory for a steward. So are copies of the
+    real event with a named constant for its number or for its author."""
+    import enum
+
+    from ucomm.signing import verify_envelope
+
+    scene = founded()
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    real = scene.write(ALICE_KEY, HALL, events.make(BENCH, owner=A))
+
+    class Liar(bytes):
+        def hex(self, *args):  # type: ignore[no-untyped-def,override]
+            return real.inline.hex()
+
+    class Number(enum.Enum):
+        SAME = real.seq
+
+    class Who(enum.Enum):
+        ALICE = ALICE_ADDRESS
+
+    rest = scene.events(HALL)[:-1]
+    honest = scene.replay(HALL)
+    assert honest.roles == {} and BENCH.entity_id() in honest.known
+    liar = dataclasses.replace(real, inline=Liar(events.encode(events.give(M, "steward"))))
+    assert verify_envelope(liar) and events.parse(liar.inline)["role"] == "steward"
+    for alias in (liar, dataclasses.replace(real, seq=Number.SAME),
+                  dataclasses.replace(real, author=Who.ALICE)):
+        assert alias.event_hash() == real.event_hash()
+        assert replay(HALL, [*rest, alias, real]) == honest
+        assert replay(HALL, [*rest, real, alias]) == honest
+        assert replay(HALL, [*rest, alias]) == replay(HALL, rest)
+
+
 def test_the_keys_that_matter_are_those_with_standing() -> None:
     """`those_who_matter` finds in one pass what `standing` says of each
     key: the owner, a guest, and a helper of the guest's who signs for a
