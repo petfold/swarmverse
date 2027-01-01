@@ -30,7 +30,7 @@ from .entity import VERBS, Founding, FoundingError
 from .events import Op
 from .filing import Filed, file
 from .place import LOCAL, PlaceError, PlaceFounding
-from .replay import State, last_of, replay
+from .replay import NO_REQUEST, PAST_UNREAD, State, last_of, replay
 
 
 class WorldError(Exception):
@@ -203,6 +203,9 @@ class World:
         state = replay(founding, [*seen, draft])
         for refusal in state.refusals:
             if refusal.event == draft.event_hash():
+                if refusal.reason == NO_REQUEST and op.get("ask") in state.asks:
+                    # The request waits, but the draft could not point at it.
+                    raise Refused(PAST_UNREAD)
                 raise Refused(refusal.reason)
         author.keep(draft)
         return state

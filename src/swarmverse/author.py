@@ -56,7 +56,11 @@ class Author:
         points at no stranger's event that does not count. Otherwise
         strangers' events, which not every reader holds, would settle where
         an honest event falls in the order, and could swell it without
-        limit."""
+        limit.
+
+        It points at no event whose past is not all in `seen`, not even at
+        the request that it says yes to. Such a yes does not count, and
+        the author's log stays one whose whole past can be read."""
         return self.keep(self.draft(place, op, seen))
 
     def draft(self, place: PlaceFounding, op: Op, seen: Iterable[Envelope] = ()) -> Envelope:
@@ -74,8 +78,12 @@ class Author:
         strangers = [event for event, author in state.heads
                      if author != self.address and not state.standing(author)]
         chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
-        if op.get("op") == ACCEPT and isinstance(op.get("ask"), str):
-            chosen.append(op["ask"])            # a yes comes after its request
+        ask = op.get("ask")
+        if op.get("op") == ACCEPT and isinstance(ask, str) and ask in state.whole:
+            # A yes comes after its request. Not if the request's own past
+            # was not read: the yes would carry an unread event into its
+            # author's log, and no later event of that log would be sure.
+            chosen.append(ask)
         named = op.get("entity")
         if isinstance(named, str) and state.made.get(named) in state.whole:
             # A word about an entity comes after its making. Not if the
