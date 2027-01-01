@@ -58,10 +58,10 @@ class Author:
         an honest event falls in the order, and could swell it without
         limit.
 
-        A removal of one who acts points at the newest such event of the
-        key that it removes as well, though that key may be a stranger's:
-        the number that the removal names is then never above what the
-        removal has in its past.
+        A removal of one who acts also points at the newest event of the
+        key it removes whose whole past is in `seen`, taken or refused,
+        though that key may be a stranger's. The number that the removal
+        names is then never above what the removal has in its past.
 
         It points at no event whose past is not all in `seen`, not even at
         the request that it says yes to. Such a yes does not count, and
