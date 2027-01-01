@@ -446,10 +446,17 @@ def in_order(events: Iterable[Envelope],
 def _belongs(env: Envelope, channel: str) -> bool:
     """Is `env` a signed event of this channel at all? It may come from a
     stranger, and it may be anything: whatever its fields hold, the answer
-    is yes or no, and never an error."""
+    is yes or no, and never an error.
+
+    What the event says travels as bytes. ucomm hashes and signs bytes as
+    their hex text, so an envelope that carries that text in their place
+    has the hash and the signature of the real event, and says nothing
+    that the rules can read. No stored log can hold one. Built by hand, it
+    must not stand in for the real event."""
     return (
         env.channel == channel
         and env.kind is EventKind.CONTROL
+        and isinstance(env.inline, bytes)
         and isinstance(env.author, str)
         and isinstance(env.seq, int) and not isinstance(env.seq, bool)
         and 1 <= env.seq <= MAX_SEQ
