@@ -494,7 +494,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("entity")
     sub.add_argument("--last", type=int, metavar="N",
                      help="the last of their events that still counts, as `log` numbers "
-                          "them (default: the last one read)")
+                          "them (default: the last one that the owner has read)")
     sub = add("destroy", _destroy, "destroy an entity of one's own")
     sub.add_argument("place")
     sub.add_argument("entity")
@@ -518,11 +518,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("places", nargs="+", metavar="place")
     sub = add("where", _where, "the place an entity is in", signed=False)
     sub.add_argument("entity")
-    sub = add("find", _find, "ask the store, for instance: find hall --where 'of(alice)'",
+    sub = add("find", _find, "ask the store, for instance: find hall --where 'owned-by(alice)'",
               signed=False)
     sub.add_argument("places", nargs="+", metavar="place")
     sub.add_argument("--where", dest="terms", nargs="+", required=True, metavar="TERM",
-                     help="terms that all hold, such as 'in(hall)', 'of(alice)', door, acts")
+                     help="terms that all hold, such as 'in(hall)', 'owned-by(alice)', door, "
+                          "acts")
     sub = add("serve", _serve, "serve the store of one or more places to AI agents: "
               "MCP on standard input and output. Read-only, unless --as names who "
               "the agent signs as")

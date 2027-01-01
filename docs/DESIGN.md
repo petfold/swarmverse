@@ -1,13 +1,19 @@
 # swarmverse: design so far
 
-Status: draft of 25 December 2026. Claude wrote it from the design
-conversation with Peter of 24 and 25 December. The first version, which
-runs on one machine with nothing on a network, was built on 25 December
-(M1 in the roadmap); §7.3 to §7.12 describe it, and every choice made in
-building it is marked as proposed. The same night a second reader was set
-to break it. The faults it found are mended, the rules that came of that
-are proposals too, and §7.12 lists what stays open. Until 24 December
-2026 the project was called "metaswarm" (D28).
+Status: draft of 1 January 2027. Claude wrote it from the design
+conversation with Peter of 24 and 25 December 2026 and 1 January 2027.
+The first version, which runs on one machine with nothing on a network,
+was built on 25 December (M1 in the roadmap); §7.3 to §7.12 describe it,
+and every choice made in building it is marked as proposed. The same
+night a second reader was set to break it. The faults it found are
+mended, the rules that came of that are proposals too, and §7.12 lists
+what stays open. On 1 January 2027 a review by another reader named two
+more faults. A rule that Peter agreed to mends one (D30). The other
+stays, and §11 puts the questions that the review and Peter's remarks of
+that day raise. The night after, a third reader was set to break that
+rule as built, and a fourth to break the mends. The order held. Ten
+faults around it are mended, and §7.12 lists what stays. Until 24
+December 2026 the project was called "metaswarm" (D28).
 
 Each section says how firm it is:
 
@@ -311,10 +317,10 @@ that are Claude's:
 
 `checks/capacities.py` files the eight examples of §5.1 in OntoDAG 0.35.1.
 "Acts" and "may own" are two ordinary categories, and the owner is a
-relation `of(...)` beside `in(...)`. The three facts stay separate, and
-"everything that acts and is Alice's" is one question. OntoDAG lets a bone
-be filed as a dog's, so "only what may own can own" is a rule the world
-adds.
+relation `owned-by(...)` beside `in(...)`. The three facts stay separate,
+and "everything that acts and is Alice's" is one question. OntoDAG lets a
+bone be filed as a dog's, so "only what may own can own" is a rule the
+world adds. Until 1 January 2027 the relation was called `of` (D31).
 
 ## 6. Ownership
 
@@ -605,7 +611,7 @@ A reader works out a place in four steps.
    the remaining events for each step, and a stranger's chain of four
    thousand events kept it busy for four seconds. A test holds the two to
    the same answer, event for event. One rule below adds to the order:
-   the owner's word on a role comes before what the owner had not read.
+   each event of the owner's comes before all that it had not read.
 4. **The rules.** The reader applies the events in that order. Each one
    counts or is refused, and the reader keeps the reason for each refusal.
 
@@ -644,19 +650,47 @@ The rules as built:
 - **A steward lets others in as visitors or guests.** Only the owner gives
   or changes a role that lets others in, whether by giving a role or by
   saying yes to a request.
-- **The owner's word on a role comes before what the owner had not
-  read.** The merge puts an event after all it points at, and no later
-  than it must. So Bob, a steward whose role Alice took away, could go on
-  using it: he signed events that pointed only at older history, and they
-  fell before her word. When Alice gives Bob a role, takes one away or
-  says yes to his request, her word therefore comes before every event of
-  Bob's key that she had not read, which is every one that is not in her
-  word's past. What she had read keeps the role it was signed with: the
-  guest whom Bob let in while he was a steward stays. It works the other
-  way too: what Bob signed before he read her yes counts with the role.
-  Before this rule, hashes settled which of two such events came first.
-  The rule covers the owner's word alone. A steward's word about a guest
-  falls where the merge puts it.
+- **The owner's log is the place's clock** (D30). Built on 1 January
+  2027, in place of a rule of 25 December that guarded only the owner's
+  word on a role. The merge puts an event after all it points at, and no
+  later than it must. Left at that, whoever signs an event that points
+  only at older history gets it in front of what the owner has said
+  since. Bob has a plot. He could wait until Alice had given Carol the
+  ground next door, and then move his plot across the line in an event
+  that pointed at nothing newer than his own arrival. It would fall
+  before Alice's yes, and Carol would be the one refused. The review of
+  1 January 2027 showed this (§7.12). Nobody can tell when an event was
+  signed. But the owner's log is one chain, and each of its events shows
+  what the owner had read by then: all that is in its past. So each
+  event of the owner's comes before every event that it had not read.
+  - The order up to an event of the owner's is the order of that event's
+    past. Whatever others sign afterwards falls behind it.
+  - Of two events that do not know of each other, the owner's comes
+    first. Hashes used to settle that.
+  - What the owner had read keeps its place: the guest whom Bob let in
+    while he was a steward stays when Alice takes Bob's role away. It
+    works the other way too: what Bob signed before he read Alice's yes
+    comes after it and counts with the role.
+  - An event that the owner has not read counts all the same. It comes
+    after all that the owner has signed so far. The owner's next event
+    either has read it or goes in front of it.
+  - Between two events of the owner's, the merge alone orders what the
+    others sign. There a steward's word about a guest can still be
+    dodged, and one guest can get in front of another (§7.12).
+  - Every event in the owner's unbroken log orders the place, whether
+    the rules take it or refuse it.
+  - What the owner has read must then be in the past of the owner's next
+    event. So an honest event points at the newest event that its author
+    has read of everyone who matters in the place, whether the rules
+    took that event or refused it (§9). An event that was refused then
+    stays refused. Left out of the owner's past, it would be tried again
+    after each later event of the owner's: Bob's move, which lost the
+    ground to Carol, would count on the day Carol moved away, with
+    nobody signing anything.
+
+  `tests/test_owners_clock.py` runs Bob's attack. A property test in
+  `tests/test_any_order.py` holds the first point on generated
+  histories.
 - **A request does not outlive its use.** One yes answers every request
   that waits for the entity. `leave`, signed for an entity that only
   waits, takes its requests back. Whoever leaves or is removed takes back
@@ -698,7 +732,7 @@ Then the reader files the present facts in a fresh OntoDAG store:
 |---|---|
 | Where an entity is | `in(<place>)` |
 | Its position | `frame(<place>)` with `east(...)`, `north(...)`, `up(...)`, or with `geo(...)` over the Earth (§4.6) |
-| Whose it is | `of(<owner>)` |
+| Whose it is | `owned-by(<owner>)` |
 | What it is and can do | `entity`, `place`, `acts`, `can-move`, `can-own` and the like |
 | The role it holds | `guest(<place>)`, `steward(<place>)` or `visitor(<place>)` |
 | Where a door leads | `door` and `to(<place>)` (§7.8) |
@@ -764,20 +798,30 @@ applies it.
 The danger is the one that Matrix met. The merge puts events that do not
 know of each other in order by their hashes. Bob, once removed, can keep
 signing events that point only at old history, as if he had not read the
-removal. The merge then puts some of them before the removal, where his
-old role still holds. `tests/test_rule5.py` runs this attack: a removed
-steward goes on giving out roles.
+removal. The merge alone would put some of them before the removal, where
+his old role still holds. `tests/test_rule5.py` runs this attack: a
+removed steward goes on giving out roles. Two things stop it. The order
+puts what the removal had not read after it (§7.5), where its author is
+out. And the removal names a number.
 
 - **A removal names a number.** The owner's removal of one who acts names
   the number of the last event of that key which the owner accepts. No
   event of the key with a higher number counts, wherever the merge puts it
   and whatever it points at. A log is one chain with one event for each
   number (§7.5), so the number settles exactly what counts. The owner
-  names the last event of the removed one that stands in an unbroken log
-  as the owner has read it. That is not always the highest number read:
-  an author who expects to be removed can publish a far number and leave
-  those below it unsigned, to fill them in later. What the owner had not
-  read does not count.
+  names the last event of the removed one that the owner has read. Such
+  an event stands in an unbroken log. And the owner's home holds it with
+  all that it points at, or an event of the owner's has it in its past.
+  That is not always the highest number read: an author who expects to
+  be removed can publish a far number and leave those below it unsigned,
+  to fill them in later. Nor is it always the end of the unbroken log:
+  the newest event may point at one that nobody can read (§9). What the
+  owner had not read does not count. The number does what the order
+  cannot. It lets the owner refuse events that the owner had read. It
+  says which of two events with one number stands. And it keeps dead
+  what the removed one signed while out, if the owner lets them back:
+  with a far number, all of that would count from the owner's new word
+  on.
 - **The bar falls on the key,** under every name it acts by, because the
   world sees keys (§5.4).
 - **But only on a key that has signed for the entity.** A founding record
@@ -788,9 +832,9 @@ steward goes on giving out roles.
   making, a request, a move or a door. A leaving is no such sign: Bob may
   take the gnome out without making it his. Until the key has signed, a
   removal takes the entity out as it takes out a thing and bars no key.
-  Like the owner's word on a role (§7.5), such a removal comes before
-  whatever that key signs that the owner had not read, so the key cannot
-  go on using the role by pointing at older history. If the key signs for
+  Like every event of the owner's (§7.5), such a removal comes before
+  whatever the owner had not read, so the key cannot go on using the
+  role by pointing at older history. If the key signs for
   the entity later, the removal falls on the key from then on, as far
   back as the owner named. So the removal of one who acts always names a
   number, proven or not. And it ends a role that the entity holds from
@@ -817,15 +861,23 @@ steward goes on giving out roles.
   had read. Of two events with one number, the one in the removal's past
   stands and the other is left out. If the owner had read both, or
   neither, the fork ends the log as before.
-- **An accepted event can still fall after the removal** in the merged
-  order, if the owner named it without pointing at it. It finds its author
-  with no standing and does nothing.
+- **An accepted event that the removal had not read comes after it**
+  (§7.5). The owner may name a number higher than the last event that
+  the removal points at. The events in between are accepted by number.
+  They find their author with no standing and do nothing, for as long
+  as the author is out. If the owner lets the author back in, they count
+  from then on. So the command line never names such a number unasked:
+  it names the last event that the owner has read, and the removal
+  points at that event, though a stranger may have signed it (§9).
 - **The owner's own key cannot be shut out.**
 
-One cost is known. An author who signs two events with one number is shut
-out of the place from that number on (§7.5). A removed author who did so
-cannot be brought back under that key. A way for the owner to pardon such
-a fork can come with a later version of the rules.
+Two costs are known. An author who signs two events with one number is
+shut out of the place from that number on (§7.5). A removed author who
+did so cannot be brought back under that key. An author who signs an
+event that points at one which does not exist fares no better. Every
+later event of that log has the unreadable event in its past, and the
+place is unsettled whenever one of them counts (§9). A way for the owner
+to pardon such a log can come with a later version of the rules.
 
 ### 7.8 Doors
 
@@ -875,9 +927,11 @@ act from this machine. One command is one signed event, or a view:
 - **Going through a door tries the entry first.** A door gives no consent
   (§7.8), so the command checks that the entry would count before anybody
   leaves. Nobody is left outside both rooms.
-- **A removal names the last event of the one removed that stands in an
-  unbroken log** at this home (§7.7). With `--last N` the owner names an
-  earlier one, and so also takes back what the removed one did after it.
+- **A removal names the last event of the one removed that the owner
+  has read** (§7.7): the last that this home holds with all that it
+  points at, or that an event of the owner's has in its past. With
+  `--last N` the owner names an earlier one, and so also takes back what
+  the removed one did after it.
 - **The keys are plain files.** That is enough for trying the world out,
   and it is said in the help text. Keys held safely, for instance by the
   Freedom browser, come with M4.
@@ -952,7 +1006,7 @@ run in node. The file has not yet been shown by porthole in a browser.
 
 ### 7.12 What the first version leaves out
 
-These are limits of what was built on 25 December 2026, not decisions.
+These are limits of what is built, not decisions.
 
 - **"Acts for" as a signed permission** (§5.1). A key signs for its own
   entity and for what that entity owns, and for nothing else. So a company
@@ -972,12 +1026,18 @@ These are limits of what was built on 25 December 2026, not decisions.
 - **What the review of 25 December left open.** A second reader, set to
   break the first version, found sixteen faults. Those that are mended
   are written into the rules above. These stay.
-  - A steward's word about a guest's role can be dodged as the owner's
-    could: by pointing at older history. Only the owner's word is guarded
-    (§7.5). The owner can always remove.
+  - Between two events of the owner's, the merge alone orders what the
+    others sign (§7.5). So a steward's word about a guest's role can be
+    dodged by pointing at older history, and one guest can move a plot in
+    front of another's move, until an event of the owner's has read the
+    word or the move. The owner can always remove.
   - A fork still ends a log, and with it what others built on the forked
     events, unless the owner's removal names one of the two (§7.7). So a
-    steward whom nobody removed can undo his own yes.
+    steward whom nobody removed can undo his own yes. A guest can undo
+    his own move the same way, and so take back ground that the owner
+    has since given to somebody else. `tests/test_owners_clock.py` shows
+    both. Q15 asks whether an event that the owner had read should stand
+    against its twin.
   - A guest may bring in a helper of her own that holds no role. It is
     inside as her thing and can do nothing. Whether one who acts needs
     the owner's yes for itself is not decided.
@@ -989,6 +1049,100 @@ These are limits of what was built on 25 December 2026, not decisions.
     refusals. An agent that may act can ask for them in words: `root`
     lists the clashes and `log` the refusals. One that may only read
     cannot.
+- **What the review of 1 January 2027 found.** A second review, by
+  another reader, named two faults. Both were tried against the code, and
+  both held.
+  - *Backdating.* Whoever pointed only at older history got an event in
+    front of what the owner had said since. The owner's log now orders
+    the place (§7.5, D30), which mends this as far as the owner had read.
+    What it leaves is listed above: the merge still orders what others
+    sign between two events of the owner's, and a fork still undoes what
+    was built on it.
+  - *A log that lapses.* An honest event points at the newest events of
+    those who matter in the place, and at a stranger's newest (§9). If
+    one of those logs can no longer be read, a new reader cannot tell
+    where the events that point at it fall, nor any event built on
+    those. So a guest whose log lapses keeps out, for every new reader,
+    whoever came in after. So does a stranger who signs one event and
+    lets it lapse. The reader is told that the place is not settled, and
+    nothing that the owner signs can settle it. What helps today is the
+    log itself: whoever kept a copy may publish it again (D17).
+    `tests/test_unread.py` pins both cases. The review proposes a cure,
+    which is not decided: now and then the owner signs the state as it
+    stands, and a new reader starts from there (Q16). For the stranger's
+    case there is a smaller one: honest events stop pointing at
+    strangers' events (Q17).
+- **What the review of the ordering rule found.** On the night of
+  1 January 2027 a third reader was set to break D30 as built. The order
+  held. On 1,549 generated histories it was the same for every order of
+  arrival, each event of the owner's had its own past in front of it and
+  nothing else, and every reader who lacked part of that past was told
+  that the place is not settled. The faults lay around the rule. Six are
+  mended, each with a test, and the same search found nothing new on
+  1,400 histories afterwards.
+  - *What an honest event pointed at* (§9). Strangers could keep a
+    guest's event out of the owner's past. And an event that the rules
+    had refused was tried again after each later event of the owner's.
+    An honest event now points at the newest event that its author has
+    read of everyone who matters, refused or not.
+  - *The number that a removal names* (§7.7). The command line named the
+    end of the removed one's log. That accepted an event that nobody can
+    read in full, and it counted again when the owner let its author
+    back in. The command line now names the last event that the owner
+    has read.
+  - *Three faults of the first version.* A steward's yes that named an
+    event left out by a removal stopped the replay with an error, for
+    every reader. A guest's chain of events that each point at nothing
+    took time that grew with the square of its length. And an envelope
+    built by hand could carry an event's bytes as text, keep its hash,
+    and stand in for it.
+
+  A fourth reader was then set to break these mends. It found five more
+  points. Four are mended, each with a test, and the search found
+  nothing new on 660 histories afterwards.
+  - *A yes to a request whose past is unread* (§9). The yes pointed at
+    the request all the same. The command line wrote no such yes, but
+    the library under it kept one, and every later event of the owner's
+    then had an unread event in its past. A yes now points at its
+    request only if its author has read all of the request's past.
+  - *The removal of a stranger* (§7.7). The removal named the stranger's
+    last event and did not point at it. An event that the owner had read
+    and refused then counted after the owner's next word for that key.
+    A removal now points at the newest event that its author has read of
+    the key it removes.
+  - *Time.* To choose its pointers an author asked of each key whether
+    it matters, and each answer went over everything inside. One pass
+    now finds all who matter.
+  - *Envelopes built by hand.* More values than hex text are written as
+    a real event's are. The replay now takes a field only if it holds a
+    value of the plain type itself.
+
+  These stay.
+  - A steward whom nobody removed can undo his own yes in a second way,
+    with no twin. A thing that names his key is removed, and the removal
+    names his newest number. Later he signs for the thing, and the
+    removal falls on his key as far back as that number (§7.7). Q15 asks
+    about both ways.
+  - An event that no event of the owner's has in its past comes after
+    each new event of the owner's, and is judged afresh there. That is
+    so of a stranger's events, and of a guest's for as long as the
+    owner's home cannot read all that they point at. Such an event can
+    count long after it was signed, and two of them can change places
+    when the owner reads one. In the guest's case a reader is told all
+    the while that the place is not settled
+    (`tests/test_owners_clock.py`).
+  - One event that points at nothing spoils its author's log for good
+    (§7.7).
+  - One thing let in can make many keys matter. Every owner above a
+    thing signs for it. The fourth reader let in one thing under a chain
+    of three hundred helpers, each owned by the next. With one yes three
+    hundred keys mattered, and the owner's next event carried a pointer
+    for each that had signed something: 19 kilobytes of pointers.
+    Nothing bounds such a chain yet.
+  - The replay asks who matters once for each event whose past is
+    unread, and each answer goes over everything inside. In a place
+    with two thousand things, two thousand such events of a stranger's
+    turn a replay of two and a half seconds into one of seven.
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Replay from the first event, every time.** A reader keeps no state
@@ -996,7 +1150,8 @@ These are limits of what was built on 25 December 2026, not decisions.
   event it signs, to know what to point at. Four thousand events take
   about two seconds to replay on a laptop. A long-lived place will need
   a state that is kept and carried forward.
-- **Who may look.** Every place is public (§7.2).
+- **Who may look.** Every place is public (§7.2). Q19 asks whether a
+  place can be closed.
 
 ## 8. The real world
 
@@ -1122,16 +1277,24 @@ merge puts an event after all it points at, so where this one falls in the
 order is then not known for sure, and neither is what it did. Bob has read
 a stranger's log and his next move points at it. A reader who holds all of
 Alice's and Bob's events, and not the stranger's, may put Bob's move
-before Alice's taking his role away, where a reader who holds everything
+before the move of another guest, where a reader who holds everything
 puts it after. So the first reader is not settled: the store files the
 unread event's hash under `unread(<place>)`, and what Bob signs for is in
 doubt. This counts only behind the events of those who matter in the
-place, or did when the event fell. A stranger who points at nothing stirs
-up no doubt. A guest who points at an event that does not exist does: no
-reader can ever read it, and the place would stay unsettled for good. The
-owner's removal ends that, if it names the event before as the last it
-accepts (`swarmverse remove hall bob --last 3`). The pointing event and
-all that Bob signed after it then count for nothing.
+place, or did when the event fell. Behind an event of the owner's log it
+always counts, since what the owner had read orders the place (§7.5). A
+stranger who points at nothing stirs up no doubt. A guest who points at
+an event that does not exist does: no reader can ever read it, and the
+place would stay unsettled for good. The owner's removal ends that. An
+honest author points at no event whose past is unread, so no event of
+the owner's has read the pointing event, and the removal names the
+number of the event before it (§7.7). The pointing event is shut out by
+number, with all that Bob signed after it, and stays shut out if Alice
+lets Bob back in. What Bob signs from then on is another matter. Each of
+his events points at the one before, so each has the unreadable event
+in its past, and the place is unsettled again as soon as one counts.
+Alice can remove him once more. Under that key, Bob can sign nothing
+that settles.
 
 The same holds for an event that the rules refused. Alice gives Bob a
 role. A reader who holds her log and not his does not know Bob, and
@@ -1139,19 +1302,48 @@ refuses her word, where a reader of both logs counts it. Her word points
 at Bob's making, so the first reader sees that it lacks an event, and
 says so.
 
-**What an honest event points at.** The author's own event before it;
-the newest events that count and whose whole past the author has read,
-all of those from people who matter in the place and at most thirty-two
-from strangers; for a yes, the request it answers; and the making of the
-entity that it names, if that making's own past is read. It points at
-nothing else that does not count. Otherwise a stranger's events, which
-not every reader holds, would settle where an honest event falls, and
-three thousand of them would swell the next honest event to 200
-kilobytes. Nobody builds on an event whose own past is unread: a yes
-does not count while that is so of its request, nor a role while it is so
-of the entity's making. A stranger can sign a making that points at
-nothing, and the owner's word about that stranger would otherwise be
-unsure for good.
+**What an honest event points at.** Five things.
+
+- The author's own event before it.
+- Of everyone who matters in the place, the newest event whose whole
+  past the author has read, whether the rules took that event or refused
+  it. One that another of these already has in its past is left out.
+- Of the strangers' events, the newest that count and that no other such
+  event points at, as far as room is left. These two kinds share
+  thirty-two pointers, and only those who matter may take more.
+- For a yes, the request it answers; and the making of the entity that
+  it names. Each only if the author has read its whole past.
+- For a removal of one who acts, the newest event that the author has
+  read of the key it removes, though that key may be a stranger's. The
+  number that the removal names is then never above what the removal
+  has in its past (§7.7).
+
+The second kind is how an author says what it has read, and the owner's
+log orders the place by that (§7.5). Until 1 January 2027 an honest
+event pointed only at the newest events that counted and that nothing
+else pointed at. Strangers could then keep a guest's event out of the
+owner's past. One signed an event that pointed at the guest's newest,
+and thirty-three more signed newer events, so that the owner's next
+event had no room for the first one's. Carol's move away then came
+after Alice's yes to the next comer, which found the ground still taken.
+The review of the rule showed this (§7.12).
+
+An honest event points at no stranger's event that does not count.
+Otherwise a stranger's events, which not every reader holds, would
+settle where an honest event falls, and three thousand of them would
+swell the next honest event to 200 kilobytes. Nobody builds on an event
+whose own past is unread: a yes does not count while that is so of its
+request, nor a role while it is so of the entity's making. A stranger
+can sign a making that points at nothing, and the owner's word about
+that stranger would otherwise be unsure for good.
+
+Nor does an honest event point at such an event. Until 1 January 2027 a
+yes pointed at its request whatever the request pointed at. An owner who
+answered a request that pointed at nothing then had an unread event in
+the past of every later event of the owner's log. Honest guests stopped
+pointing at the owner's newest events, and a guest who was removed and
+let back in stayed shut out. Now the yes comes before such a request
+and finds none (§7.12).
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what
@@ -1195,9 +1387,226 @@ Facts about Swarm that shape this, checked on 24 December 2026:
 
 ## 11. Open questions
 
-None is open. Q2 to Q13 were answered on 24 December 2026 and Q14 on the
-25th. They are kept at the end of this section, because the reasons are
-there.
+Seven are open: Q15 to Q21, put on 1 January 2027 after the second
+review and Peter's remarks of that day. Q2 to Q13 were answered on 24
+December 2026 and Q14 on the 25th. They are kept at the end of this
+section, because the reasons are there.
+
+### Open
+
+#### Q15. Does an event that the owner had read stand against a later twin?
+
+**Open.**
+
+Example: Bob moves his plot away, and Alice, who has read that, gives
+Carol the ground that he left. Bob then signs a second event under the
+number of his move. Two events with one number end Bob's log at that
+number (§7.5). So his move no longer counts, his plot never left, and
+Alice's yes to Carol finds the ground taken
+(`tests/test_owners_clock.py`). A removal has a rule for this already
+(§7.7): of two such events, the one that the removal had read stands.
+
+There is a second way, with no twin (§7.12). A guest's gnome names Bob's
+key, and Alice removes the gnome: her removal names Bob's newest number.
+Bob, a steward, then lets Carol in, and Alice reads that and builds on
+it. Months later Bob signs one event for the gnome. The old removal now
+falls on his key as far back as its number, and his yes to Carol counts
+no more.
+
+- **A. The one that the owner read first stands.** Of two events with one
+  author and one number, the one that an earlier event of the owner's log
+  has in its past counts, and the other is left out. If one event of the
+  owner's read both, or none read either, the fork ends the log as now.
+  For: it is D30 applied to twins, so that what the owner had read stays,
+  in its place and in its author's log. No new kind of event. The
+  removal's rule becomes a case of it. Against: a fork then costs its
+  author nothing, where today it costs the rest of the log. And it is one
+  more rule that reads the owner's log. For the second way the like rule
+  would be: a removal that falls on a key only later does not reach back
+  past what the owner's events since have read and counted.
+- **B. As now.** A fork ends the log, and the owner's answer is to remove
+  its author and name the event to keep. For: nothing to build. Against:
+  until the owner sees the fork and removes, it has undone what others
+  built on the old event. The cost of a fork does not deter the one who
+  forks to get exactly that.
+- **C. Wait for the owner's checkpoint** (Q16), which would name the last
+  event counted for each author. For: one mechanism for forks and for
+  lapsed logs. Against: between two checkpoints the hole stays, and Q16
+  is the larger step.
+
+Recommendation: A, for both ways. They are the two ways that Claude
+knows in which somebody can change what had counted in the past of an
+event of the owner's. The review of the rule searched generated
+histories for a third and found none (§7.12). The removal already works
+so.
+
+#### Q16. Should the owner sign checkpoints that a new reader starts from?
+
+**Open.** The review of 1 January 2027 proposes it.
+
+Example: Bob, a guest, lets his log lapse. A new reader can no longer
+count Carol, who came in after him (§7.12). And every reader replays a
+place from its first event, every time, however long it has lived.
+
+- **A. A checkpoint.** Now and then the owner signs an event that names
+  the state as it stands: the root of the store, a record of what the
+  replay must carry on with (who is inside and where, the roles, the
+  requests that wait, who is shut out), and for each author the number
+  and hash of the last event that counted. A reader may start from a
+  checkpoint and then needs only the events after it. For: a log that
+  lapsed before the checkpoint no longer matters to a new reader. The
+  replay stays short. It fits D30, since the owner's log is the clock
+  already and a checkpoint is one of its events. Against: a reader who
+  starts there takes the owner's word for all that came before, and an
+  owner could sign a state that never was. Two limits would have to
+  hold. A checkpoint is never the proof of whose a thing is: each
+  entity's making, signed by its maker, travels with the checkpoint and
+  is checked as now. And whoever holds the older logs can replay them
+  and show that a checkpoint is false. It is a new kind of event, a new
+  record with one spelling to keep, and the first thing in swarmverse
+  that a reader does not check in full.
+- **B. No checkpoint.** Anyone may publish a log again (D17). The owner,
+  or any guest, keeps a copy of each log that their events point at, and
+  pays to keep it readable. For: nothing new to trust. Against: whoever
+  cares must hold and pay for every log since the founding, the replay
+  grows without end, and a log that nobody kept is lost with all that
+  was built on it.
+
+Recommendation: A, with both limits, and D17 as it is: a reader who
+holds the old logs still checks everything. It can be built in memory,
+like the first version, before M2 puts the logs where they can lapse.
+
+#### Q17. Should an honest event stop pointing at strangers' events?
+
+**Open.**
+
+Example: Mallory holds no role. She signs one event. Bob's next event
+points at it, because an honest event points at the newest of the
+strangers' events, up to thirty-two (§9). Carol comes in after that.
+Mallory lets her event lapse. A new reader cannot count Carol (§7.12).
+
+- **A. Stop.** An honest event points at its author's previous event, at
+  the newest events of those who matter in the place, at the request it
+  answers and at the making of the entity it names. For: a stranger can
+  no longer keep anybody out with one event. Events get smaller, and the
+  limit of thirty-two goes. Since D30 the order does not need these
+  pointers: a stranger's event gets its place when the owner or a
+  steward answers it. Against: nothing in the logs of those inside then
+  leads to a stranger's request. The owner must learn of it some other
+  way. On Swarm that way is needed in any case (Q20).
+- **B. As now.** For: whoever reads the logs of those inside finds the
+  strangers' events through them. Against: the fault stays.
+
+Recommendation: A, decided together with Q20.
+
+#### Q18. Does giving come next?
+
+**Open.** Peter, on 1 January 2027: "property ownership can be more
+complex than write permissions I think". Peter had asked what is left
+for the project if authority is no more than permission to write. The
+review of that day answers that property is the heart of swarmverse, and
+a world one use of it. D16 says: one owner for life, and no giving yet.
+
+Example: Alice gives her bench to Bob.
+
+- **A. Design giving next, and build it in memory before M2.** For: a
+  thing that changes hands and stays one thing is what a shared document
+  with permissions does not give. The questions it raises shape the
+  logs, so they cost less to answer before the logs are on Swarm: where
+  a gift is recorded so that every place sees it (§7.12, "one log of an
+  owner's own"), and what happens when Alice gives the bench twice.
+  Against: it reverses D16. A bench given twice needs one order of its
+  owners, which no single place has; §6.6 expects a chain for sale.
+- **B. M2 first.** For: the first version reaches Swarm sooner, and
+  giving is designed with real logs at hand. Against: the form of the
+  logs may have to change afterwards.
+
+Recommendation: A, as design before building: the questions that giving
+raises, put one at a time.
+
+#### Q19. Can a place be closed, so that only those inside read it?
+
+**Open.** Peter, on 1 January 2027: "And you get “read permission”
+(i.e. you hear things) simply by being in a place. So the owner can
+control who can come into a room (or region) and that implies other
+permissions." And: "People in a room should know who is in the room I
+think. Usually". Today every place is public (§7.2).
+
+Example: Alice's hall is closed. Bob is let in, and reads what is said
+there and who is there. Mallory, outside, reads nothing.
+
+- **A. A choice at the founding: open or closed.** An open place is as
+  now. In a closed one the events are encrypted to those who hold a role.
+  Reading follows the role, so the key changes only when the owner signs
+  a yes or a removal. Who is inside is known to those inside and to
+  nobody else. For: it is how a room works, and being let in then means
+  something for reading too. Against: every author's log must be
+  encrypted to a group that changes. On Swarm each publisher grants
+  access to their own uploads (ACT), and taking it away works only for
+  what comes later. A reader outside cannot check a closed place at all,
+  so its root says something only to those inside.
+- **B. Every place stays open for now.** For: nothing to build. Against:
+  nothing private can be put in a place.
+
+Recommendation: A, after M2, when the logs are on Swarm and ACT can be
+tried with real nodes. Until then B is what is built.
+
+#### Q20. On Swarm, how are a place's logs found and its owner reached?
+
+**Open.** M2 needs both. Nobody can list the logs of a channel on Swarm
+(see the smaller points below).
+
+Example: Carol has never been in Alice's hall. She signs a request. Alice
+must learn of it, and a reader who opens the hall later must find
+Carol's log.
+
+- **A. The owner's log leads to the others, and a doorbell takes the
+  requests.** A pointer names the author's address and the event's number
+  beside its hash, so that a reader who holds one event can fetch what it
+  points at. Since D30 every event that comes before an event of the
+  owner's is in that event's past. So a reader who starts from the
+  owner's log learns of every author who matters, and reads each of
+  their logs to its end. A stranger's request goes to one address that
+  anyone may write to and the owner reads: the place's doorbell. On
+  Swarm that is a GSOC. For: no list of members beside the history
+  itself. Against: every pointer grows by an address and a number, and
+  an open doorbell can be flooded.
+- **B. The owner keeps a signed list of the authors' addresses.** For:
+  one fetch gives every log. Against: a second record that can disagree
+  with the events, and it does nothing for a stranger's request.
+
+Recommendation: A, to be tried against a real node before it is fixed.
+Claude has not checked how a GSOC behaves when many write to it, nor
+what a pointer with an address costs in ucomm's envelope.
+
+#### Q21. Should OntoDAG's pack declare `owned-by`, and not swarmverse?
+
+**Open.** Peter, on 1 January 2027: "You introduce the dimension
+\"of()\" here for property. But isn't OntoDAG (or its pack) a more
+suitable place for it?" The name is decided (D31). Where it is declared
+is not.
+
+Today swarmverse declares nineteen names in every store before any fact
+(`DECLARATIONS` in `src/swarmverse/filing.py`), and `owned-by` is one.
+
+- **A. OntoDAG's `core` pack declares `owned-by`, and swarmverse's other
+  names become a pack of their own.** For: in OntoDAG the name is the
+  identity. Two projects that both file "owned by Alice" reach the same
+  bytes only if they use one name, declared one way, and ownership is
+  not swarmverse's alone. A pack has a version, so a store can say which
+  names it was written with. Against: OntoDAG's prelude is kept small on
+  purpose, so it would be the pack and not the prelude. A place's root
+  then depends on the pack's version, which its founding record must fix
+  as it fixes the registry's (§7.3). And one of swarmverse's names, `to`,
+  is declared otherwise by another user of OntoDAG and would have to be
+  renamed first.
+- **B. swarmverse keeps declaring it.** For: nothing outside this
+  repository changes. Against: the next project that files ownership
+  picks a name of its own, and the two stores do not meet.
+
+Recommendation: A, in two steps: `owned-by` into the `core` pack, then
+swarmverse's own names as a pack. Both steps change OntoDAG's repository
+and wait for Peter's word.
 
 ### Smaller points, for when building starts
 
@@ -1497,7 +1906,8 @@ changing it (§15).
 
 ## 13. Decisions
 
-All are Peter's: D1 to D28 on 24 December 2026, and D29 on the 25th.
+All are Peter's: D1 to D28 on 24 December 2026, D29 on the 25th, and D30
+and D31 on 1 January 2027.
 
 | Id | Decision | Peter's words |
 |---|---|---|
@@ -1530,6 +1940,8 @@ All are Peter's: D1 to D28 on 24 December 2026, and D29 on the 25th.
 | D27 | Whoever founds a world over the Earth owns its land and hands out plots. Several such worlds can exist (Q12, option A). | "Option A for Earth owner." |
 | D28 | The project is called swarmverse (Q13). | "Change name", after "Is the name metaswarm ok? Maybe swarmverse better?" |
 | D29 | Home is the owner's keeping: a thing at home is in no place, it is with its owner, and it needs nobody's consent (Q14, option A). | Chosen on 25 December 2026: "The owner's keeping". Peter had asked: "removal to home is agreed but it means everything needs a home. Is that a safe assumption?" |
+| D30 | The owner's log is the place's clock: each event of the owner's comes before every event that it had not read (§7.5). | "yes", on 1 January 2027, to Claude's "Shall I build step 1's ordering rule now [...]?" Step 1 was "the owner's log as the place's clock". Of the second review Peter had said: "There are some good ideas here we can adopt, right?" |
+| D31 | The relation that files an entity under its owner is called `owned-by`. It was `of`. | "owned-by is better than of, true." Peter had asked: "You introduce the dimension \"of()\" here for property. But isn't OntoDAG (or its pack) a more suitable place for it?" |
 
 Remarks of Peter's that lean one way without deciding:
 
@@ -1542,6 +1954,16 @@ Remarks of Peter's that lean one way without deciding:
 - On consensus: "we may use the underlying blockchain (Gnosis chain now but
   there has been a decision to move Swarm to Ethereum.)"
 - On storage: "Would you use recordstore? It has a memory version"
+- On what the project is for, 1 January 2027: "So if authority is write
+  permission and can be solved without a world, what is left for this
+  project? How much does the spatial metaphor matter? And property
+  ownership can be more complex than write permissions I think" (Q18).
+- On reading, the same day: "And you get “read permission” (i.e. you
+  hear things) simply by being in a place", and "People in a room should
+  know who is in the room I think. Usually" (Q19).
+- On distance, the same day: "A room is well defined. A more open space
+  has degrees of distance. Or even a room can have some concept of
+  distance. Maybe that is for later and let's start with what is simple."
 
 ## 14. Withdrawn
 
@@ -1578,7 +2000,9 @@ No order, and nothing here is decided.
   animal. Both are a change of owner.
 - Finding strangers' things at a spot. Swarm can say what a known author
   wrote, not who wrote about a place.
-- Private places, by encryption.
+- Private places, by encryption (Q19).
+- Distance inside a place, and what can be heard from how far. Peter:
+  "Maybe that is for later and let's start with what is simple."
 - Rules that a place can program. Until then, behaviour comes from agents
   that hold keys and write through the same logs as people.
 - Geometry, and porthole as its view.

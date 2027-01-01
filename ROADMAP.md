@@ -5,17 +5,23 @@ Claude's proposal for carrying out what is decided. Section numbers (§),
 decisions (D) and questions (Q) point into
 [docs/DESIGN.md](docs/DESIGN.md).
 
-Last updated 25 December 2026.
+Last updated 1 January 2027.
 
 ## Status at a glance
 
-- [ ] **M0: design.** Twenty-nine points decided, no question open. Some
-      sections are still Claude's proposals, and DESIGN.md marks them.
+- [ ] **M0: design.** Thirty-one points decided. Seven questions are
+      open, put on 1 January 2027 after a second review (Q15 to Q21).
+      Some sections are still Claude's proposals, and DESIGN.md marks
+      them.
 - [ ] **M1: one world in memory.** Built on 25 December 2026, then
-      attacked by a second reader and mended, and waiting for Peter's
-      review: the choices made in building and mending it are proposals
-      (DESIGN.md §7.3 to §7.12). One box is open, a "place" profile in
-      ucomm, which lies in another repository.
+      attacked by a second reader and mended. A review of 1 January 2027
+      named two more faults: one is mended (D30) and one stays (§7.12).
+      The night after, a third reader attacked D30 as built and a
+      fourth attacked the mends: the order held, and ten faults around
+      it are mended. The choices made in building and mending are
+      proposals (DESIGN.md §7.3 to §7.12). Two boxes are open: a "place"
+      profile in ucomm, which lies in another repository, and the points
+      that the reviews left open.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
 - [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
@@ -31,7 +37,22 @@ Last updated 25 December 2026.
 
 ### To decide
 
-Nothing is waiting for a decision.
+Seven questions wait for Peter. DESIGN.md §11 puts each with an example,
+the options and a recommendation.
+
+- [ ] **Q15** Does an event that the owner had read stand against a later
+      twin? Recommended: yes.
+- [ ] **Q16** Should the owner sign checkpoints that a new reader starts
+      from? Recommended: yes, with two limits.
+- [ ] **Q17** Should an honest event stop pointing at strangers' events?
+      Recommended: yes, decided together with Q20.
+- [ ] **Q18** Does giving come next? Recommended: design it next.
+- [ ] **Q19** Can a place be closed, so that only those inside read it?
+      Recommended: yes, after M2.
+- [ ] **Q20** On Swarm, how are a place's logs found and its owner
+      reached? Recommended: through the owner's log, and a doorbell.
+- [ ] **Q21** Should OntoDAG's pack declare `owned-by`, and not
+      swarmverse? Recommended: yes, in two steps.
 
 ### Decided
 
@@ -78,6 +99,10 @@ Nothing is waiting for a decision.
 - [x] **D28** The project is called swarmverse (was Q13).
 - [x] **D29** Home is the owner's keeping: in no place, with its owner,
       needing nobody's consent (was Q14, §7.1).
+- [x] **D30** The owner's log is the place's clock: each event of the
+      owner's comes before all that it had not read (§7.5).
+- [x] **D31** The relation that files an entity under its owner is called
+      `owned-by` (§5.6).
 
 ### Done along the way
 
@@ -116,7 +141,7 @@ state (§9).
       and withdraw a role, destroy (§7.4). An author signs them into a log
       of its own, one for each place, kept in the author's record store.
 - [x] Replay: the channel's order, then the present facts, then an OntoDAG
-      store with `in`, `of` and positions, then a root (§7.5, §9).
+      store with `in`, `owned-by` and positions, then a root (§7.5, §9).
 - [x] The world's own rules, checked at replay: one place at a time, at
       most one owner, and only what may own owns (§4.3, §5.6, §6.3, §7.5).
       Where places that are read together disagree about an entity, neither
@@ -142,16 +167,42 @@ state (§9).
       faults, each shown by a script. Each is mended in a commit of its
       own, with a test and a rule in DESIGN.md. §7.12 lists what the mends
       leave open.
-- [ ] The points that the review left open (§7.12): a steward's word
-      about a guest's role, a fork that undoes what others built on it,
-      and whether a helper needs the owner's yes for itself. They wait for
-      Peter's word.
+- [x] The owner's log as the place's clock (D30, §7.5). Built on 1
+      January 2027, after a second review showed a guest taking back
+      ground by pointing at older history. A test runs that attack, and a
+      property test holds the order on generated histories.
+- [x] The second fault of that review pinned by tests as it stands: a
+      log that lapses keeps out whoever came in after it (§7.12).
+- [x] A third reader set to break the owner's clock as built, on the
+      night of 1 January 2027. The order held on 1,549 generated
+      histories. Six faults around it are mended, each in a commit with
+      a test: what an honest event points at (§9), the number that a
+      removal names (§7.7), an error that stopped the replay, a slow
+      walk, and an envelope that stood in for another event. §7.12
+      lists what stays.
+- [x] A fourth reader set to break those mends, the same night. It found
+      five more points. Four are mended, each in a commit with a test: a
+      yes to a request whose past is unread (§9), the removal of a
+      stranger (§7.7), the time to choose what an event points at, and
+      more envelopes built by hand. The fifth stays (§7.12): one thing
+      let in can make many keys matter.
+- [ ] The points that the reviews left open (§7.12): what others sign
+      between two events of the owner's, a fork or a late-falling
+      removal that undoes what others built on an event (Q15), a log
+      that lapses (Q16, Q17), whether a helper needs the owner's yes
+      for itself, and how long a chain of owners above one thing may be.
+      They wait for Peter's word.
 
 ## M2: on Swarm
 
 The Bee node used for this work is on mainnet, with real funds. Buying or
 topping up a postage batch happens only on Peter's word, and every upload
 waits for a batch that Peter names.
+
+Three open questions bear on this milestone and are best answered before
+the logs take their form on Swarm: checkpoints (Q16), pointers at
+strangers' events (Q17), and how a place's logs are found and its owner
+reached (Q20).
 
 - [ ] recordstore's Bee store and feed pointer in place of the in-memory
       store, with the code above them unchanged (§9).

@@ -116,7 +116,7 @@ def test_going_through_the_door() -> None:
     assert world.clashes == ()
     assert world.names(f"in({HALL_NODE})") == ["hall-door"]
     assert world.names(f"in({KITCHEN_NODE})") == ["bob", "kettle", "kitchen-door", "lamp"]
-    assert world.names(f"of({BOB.node()})") == ["kettle"]
+    assert world.names(f"owned-by({BOB.node()})") == ["kettle"]
 
 
 def test_a_door_gives_no_consent() -> None:

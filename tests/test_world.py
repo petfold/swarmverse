@@ -133,6 +133,94 @@ def test_a_removal_names_the_newest_event_that_the_home_holds(tmp_path) -> None:
         world.act("bob", "hall", events.move(bob))
 
 
+def test_a_removal_accepts_no_event_whose_past_the_home_has_not_read(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Bob signs, by hand, an event that points at one which does not
+    exist. The removal that the home writes names the event before it,
+    and the hall is settled again, also after Alice lets Bob back in."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import address_of, sign_envelope
+
+    from swarmverse.author import Author
+
+    world = house(tmp_path)
+    bob = world.entity("bob").entity_id()
+    world.know("hall", "bob")
+    world.act("alice", "hall", events.give(bob, "guest"))
+    world.act("bob", "hall", events.move(bob))
+    signer = world.signer("bob")
+    mine = [env for env in world.events("hall") if env.author == address_of(signer)]
+    move = sign_envelope(Envelope(
+        channel=world.place("hall").channel_id(), author=address_of(signer),
+        seq=len(mine) + 1, kind=EventKind.CONTROL,
+        refs=tuple(sorted((mine[-1].event_hash(), "ab" * 32))),
+        inline=events.encode(events.leave(bob))), signer)
+    Author(signer, world._store(address_of(signer))).keep(move)
+    assert not world.state("hall").settled
+    assert world.removal("hall", "bob") == events.remove(bob, last=len(mine))
+    world.act("alice", "hall", world.removal("hall", "bob"))
+    assert world.state("hall").settled
+    world.act("alice", "hall", events.give(bob, "guest"))
+    assert world.state("hall").settled and bob not in world.state("hall").inside
+
+
+def test_the_home_says_why_it_signs_no_yes_to_a_request_with_an_unread_past(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    """Bob's request, signed by hand, points at an event that nobody has.
+    The home writes no yes to it and says why."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import address_of, sign_envelope
+
+    from swarmverse.author import Author
+
+    world = house(tmp_path)
+    bob = world.entity("bob").entity_id()
+    world.know("hall", "bob")
+    signer = world.signer("bob")
+    mine = [env for env in world.events("hall") if env.author == address_of(signer)]
+    asked = sign_envelope(Envelope(
+        channel=world.place("hall").channel_id(), author=address_of(signer),
+        seq=len(mine) + 1, kind=EventKind.CONTROL,
+        refs=tuple(sorted((mine[-1].event_hash(), "ab" * 32))),
+        inline=events.encode(events.ask(bob))), signer)
+    Author(signer, world._store(address_of(signer))).keep(asked)
+    before = len(world.events("hall"))
+    with pytest.raises(Refused, match="points at events that were not read"):
+        world.act("alice", "hall", events.accept(asked.event_hash(), role="guest"))
+    assert len(world.events("hall")) == before and world.state("hall").settled
+    with pytest.raises(Refused, match="no such request is waiting"):
+        world.act("alice", "hall", events.accept("cd" * 32, role="guest"))
+
+
+def test_a_removal_from_a_home_that_lost_a_log_accepts_what_the_owner_had_read(  # type: ignore[no-untyped-def]
+        tmp_path) -> None:
+    """Bob's first event in the hall points at the newest event of Carol, a
+    stranger. Alice gives Bob a role, so her event has his first in its
+    past. Then her home loses Carol's log, and holds no event of Bob's
+    with all that it points at. Her removal still accepts his first
+    event: she had read it. It does not accept his second, which no event
+    of hers has in its past."""
+    import shutil
+
+    from ucomm.signing import address_of
+
+    world = house(tmp_path)
+    world.person("carol")
+    world.know("hall", "carol")
+    bob = world.entity("bob").entity_id()
+    world.know("hall", "bob")
+    world.act("alice", "hall", events.give(bob, "guest"))
+    world.act("bob", "hall", events.move(bob))
+    carol = address_of(world.signer("carol"))
+    (first, _) = (env for env in world.events("hall")
+                  if env.author == address_of(world.signer("bob")))
+    assert any(env.author == carol and env.event_hash() in first.refs
+               for env in world.events("hall"))
+    assert world.removal("hall", "bob") == events.remove(bob, last=2)
+    shutil.rmtree(tmp_path / "logs" / carol)
+    lost = World(tmp_path)
+    assert not lost.state("hall").settled
+    assert lost.removal("hall", "bob") == events.remove(bob, last=1)
+
+
 @pytest.mark.parametrize("name", ["", "../alice", "a b", "Ünï", "a/b", "x.json"])
 def test_a_name_is_a_plain_word(tmp_path, name: str) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(WorldError):

@@ -53,16 +53,16 @@ def test_the_state_of_a_place_has_a_root() -> None:
 def test_where_things_are_is_one_question() -> None:
     filed = file([furnished().replay(HALL)])
     assert filed.names(f"in({HALL_NODE})") == ["bench", "bob", "kettle"]
-    assert filed.find(f"in({HALL_NODE})", f"of({BOB_NODE})") == [KETTLE_ID]
+    assert filed.find(f"in({HALL_NODE})", f"owned-by({BOB_NODE})") == [KETTLE_ID]
     assert filed.names("place") == ["hall"]
 
 
 def test_whose_things_are_carries_through() -> None:
     filed = file([furnished().replay(HALL)])
-    assert filed.names(f"of({ALICE_NODE})") == ["bench", "hall"]
-    assert filed.names(f"of({BOB_NODE})") == ["kettle"]
-    assert filed.dag.is_below(BENCH.node(), f"of({ALICE_NODE})")
-    assert not filed.dag.is_below(KETTLE.node(), f"of({ALICE_NODE})")
+    assert filed.names(f"owned-by({ALICE_NODE})") == ["bench", "hall"]
+    assert filed.names(f"owned-by({BOB_NODE})") == ["kettle"]
+    assert filed.dag.is_below(BENCH.node(), f"owned-by({ALICE_NODE})")
+    assert not filed.dag.is_below(KETTLE.node(), f"owned-by({ALICE_NODE})")
 
 
 def test_a_position_is_read_in_the_frame_of_its_place() -> None:
@@ -74,7 +74,7 @@ def test_a_position_is_read_in_the_frame_of_its_place() -> None:
     assert filed.names(frame) == ["bench", "kettle"]            # Bob has no position
     assert sorted(filed.dag.parents_of(BENCH.node())) == [
         "east(1m..2m)", "entity", f"frame({HALL_NODE})", f"in({HALL_NODE})", "north(..1m)",
-        f"of({ALICE_NODE})",
+        f"owned-by({ALICE_NODE})",
     ]
 
 
@@ -154,12 +154,12 @@ def test_several_places_are_filed_in_one_store_in_any_order() -> None:
     assert both.root == file([yard, hall]).root
     assert both.names("place") == ["hall", "yard"]
     assert both.names(f"in({YARD.place.node()})") == ["lamp"]
-    assert both.names(f"of({ALICE_NODE})") == ["bench", "hall", "lamp", "yard"]
+    assert both.names(f"owned-by({ALICE_NODE})") == ["bench", "hall", "lamp", "yard"]
 
 
 def test_every_store_declares_the_same_words() -> None:
     declared = [name for name, _ in DECLARATIONS]
-    assert declared == ["of", "frame", "east", "north", "up", "entity", "place", "acts",
+    assert declared == ["owned-by", "frame", "east", "north", "up", "entity", "place", "acts",
                         "can-admit", "can-move", "can-own", "can-speak",
                         "guest", "steward", "visitor", "door", "to", "unread", "doubt"]
     empty = file([])

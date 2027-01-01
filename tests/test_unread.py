@@ -15,8 +15,11 @@ from cast import (
     BOB,
     BOB_ADDRESS,
     BOB_KEY,
+    CAROL,
+    CAROL_KEY,
     HALL,
     KETTLE,
+    LAMP,
     MALLORY,
     MALLORY_ADDRESS,
     MALLORY_KEY,
@@ -33,6 +36,7 @@ from swarmverse.replay import (
     MISSING,
     NO_REQUEST,
     PAST_UNREAD,
+    last_of,
     replay,
 )
 
@@ -315,27 +319,62 @@ def test_a_strangers_loose_end_unsettles_nobody() -> None:
     assert loose.event_hash() not in bench.refs and made.event_hash() in bench.refs
 
 
+def a_request_that_points_at_nothing(scene):  # type: ignore[no-untyped-def]
+    """Mallory makes herself known in the hall and asks to be let in, with
+    a request, signed by hand, that points at an event nobody has."""
+    made = scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    return sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=2, kind=EventKind.CONTROL,
+        refs=tuple(sorted((made.event_hash(), GHOST))),
+        inline=events.encode(events.ask(MALLORY.entity_id()))), MALLORY_KEY)
+
+
 def test_a_request_with_an_unread_past_is_not_answered() -> None:
     """Alice cannot say yes to Mallory's request while it points at an event
     that Alice has not read: a reader who holds that event might find the
-    request after the yes. The yes does not count, and the reader is not
-    settled, because somebody may have been let in."""
-    from swarmverse.replay import PAST_UNREAD
-
+    request after the yes. Here she signs the yes by hand and points it at
+    the request. It does not count, and the reader is not settled, because
+    somebody may have been let in."""
     scene = hall()
     M = MALLORY.entity_id()
-    made = scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
-    loose = sign_envelope(Envelope(
-        channel=HALL.channel_id(), author=MALLORY_ADDRESS, seq=2, kind=EventKind.CONTROL,
-        refs=tuple(sorted((made.event_hash(), "ab" * 32))),
-        inline=events.encode(events.ask(M))), MALLORY_KEY)
+    loose = a_request_that_points_at_nothing(scene)
     read = [*scene.events(HALL), loose]
-    yes = scene.write(ALICE_KEY, HALL, events.accept(loose.event_hash(), role="guest"),
-                      seen=read)
+    alices = by(scene, ALICE_ADDRESS)
+    yes = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=ALICE_ADDRESS, seq=len(alices) + 1,
+        kind=EventKind.CONTROL,
+        refs=tuple(sorted((alices[-1].event_hash(), loose.event_hash()))),
+        inline=events.encode(events.accept(loose.event_hash(), role="guest"))), ALICE_KEY)
     state = replay(HALL, [*read, yes])
     assert [refusal.reason for refusal in state.refusals] == [PAST_UNREAD]
     assert M not in state.inside and M not in state.roles
     assert state.unmet == {loose.event_hash()} and not state.settled
+
+
+def test_an_honest_yes_points_at_no_request_with_an_unread_past() -> None:
+    """An honest author points at no event whose past it has not read, not
+    even at the request that it says yes to. The yes comes before the
+    request and finds none. Alice's log stays one that can be read to the
+    end: her next event is sure, Bob's next event has it in its past, and
+    a removal of Mallory accepts nothing that points at the unread event."""
+    scene = hall()
+    M = MALLORY.entity_id()
+    loose = a_request_that_points_at_nothing(scene)
+    read = [*scene.events(HALL), loose]
+    yes = scene.write(ALICE_KEY, HALL, events.accept(loose.event_hash(), role="guest"),
+                      seen=read)
+    assert loose.event_hash() not in yes.refs
+    state = replay(HALL, [*read, yes])
+    assert [refusal.reason for refusal in state.refusals] == [NO_REQUEST]
+    assert M not in state.inside and loose.event_hash() in state.asks
+    assert yes.event_hash() in state.whole and state.settled
+    lamp = scene.write(ALICE_KEY, HALL, events.make(LAMP, owner=A), seen=[*read, yes])
+    moved = scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT),
+                        seen=[*read, yes, lamp])
+    assert lamp.event_hash() in moved.refs
+    state = replay(HALL, [*read, yes, lamp, moved])
+    assert state.settled and not state.in_doubt(LAMP.entity_id())
+    assert last_of([*read, yes, lamp, moved], MALLORY_ADDRESS, ALICE_ADDRESS) == 1
 
 
 def test_nobody_builds_on_a_making_whose_past_was_not_read() -> None:
@@ -376,33 +415,111 @@ def test_nobody_builds_on_a_making_whose_past_was_not_read() -> None:
     assert not state.settled
 
 
-def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> None:
-    """Bob, a guest, signs a move that points at an event which does not
-    exist. No reader can ever read it, so the hall would stay unsettled
-    for good. A removal that accepts Bob's events up to the newest leaves
-    it so. One that names the event before the move takes the move back,
-    and the hall is settled again."""
-    kettle = KETTLE.entity_id()
+GHOST = "ab" * 32
+
+
+def a_move_that_points_at_nothing():  # type: ignore[no-untyped-def]
+    """Alice's hall, with Bob as a guest and his kettle. Bob has signed, as
+    his fourth event, a move of the kettle that points at an event which
+    does not exist. Returns the scene and the move."""
     scene = founded()
     scene.write(BOB_KEY, HALL, events.make(BOB))
     asked = scene.write(BOB_KEY, HALL, events.ask(BOB.entity_id()))
     scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
     made = scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
-    ghost = "ab" * 32
     move = sign_envelope(Envelope(
         channel=HALL.channel_id(), author=BOB_ADDRESS, seq=4, kind=EventKind.CONTROL,
-        refs=tuple(sorted((made.event_hash(), ghost))),
-        inline=events.encode(events.move(kettle, at=SPOT))), BOB_KEY)
-    read = [*scene.events(HALL), move]
-    state = replay(HALL, read)
-    assert not state.settled and state.missing == {ghost: {BOB_ADDRESS}}
-    assert kettle in state.inside and state.in_doubt(kettle)
-    alice = scene.author(ALICE_KEY)
-    kept = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=4), read)])
-    assert not kept.settled and kept.missing == {ghost: {BOB_ADDRESS}}
-    cut = replay(HALL, [*read, alice.draft(HALL, events.remove(B, last=3), read)])
-    assert cut.settled and cut.missing == {} and kettle not in cut.inside
-    assert [refusal.event for refusal in cut.refusals] == [move.event_hash()]
+        refs=tuple(sorted((made.event_hash(), GHOST))),
+        inline=events.encode(events.move(KETTLE_ID, at=SPOT))), BOB_KEY)
+    scene.written.append(scene.author(BOB_KEY).keep(move))
+    state = scene.replay(HALL)
+    assert not state.settled and state.missing == {GHOST: {BOB_ADDRESS}}
+    assert KETTLE_ID in state.inside and state.in_doubt(KETTLE_ID)
+    return scene, move
+
+
+def refused(state) -> list[tuple[int, str]]:  # type: ignore[no-untyped-def]
+    return [(refusal.seq, refusal.reason) for refusal in state.refusals]
+
+
+def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> None:
+    """Bob, a guest, signs a move that points at an event which does not
+    exist. No reader can ever read it, so the hall would stay unsettled
+    for good. Alice's removal takes the move back, and the hall is
+    settled again. Unless she says otherwise, her removal names the event
+    before the move: the newest of Bob's that she has read with all that
+    it points at. That shuts the move out by number, and it stays shut
+    out when she lets Bob back in."""
+    scene, move = a_move_that_points_at_nothing()
+    assert last_of(scene.events(HALL), BOB_ADDRESS) == 3
+    removal = scene.write(ALICE_KEY, HALL, events.remove(B, last=3))
+    assert move.event_hash() not in removal.refs
+    for _ in range(2):                           # removed, and let back in
+        cut = scene.replay(HALL)
+        assert cut.settled and cut.missing == {} and KETTLE_ID not in cut.inside
+        assert refused(cut) == [(4, "signed after the owner's removal")]
+        scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+
+
+def test_a_removal_that_accepts_an_unread_event_cuts_it_off_only_while_he_is_out() -> None:
+    """Alice names by hand the number of the move itself. Her removal still
+    leaves the move behind: she has not read it, since nobody points at an
+    event whose past they have not read, so it comes after her removal and
+    finds Bob out (section 7.5). But its number is accepted. When she lets
+    Bob back in, it counts, and the hall is unsettled as before."""
+    scene, move = a_move_that_points_at_nothing()
+    removal = scene.write(ALICE_KEY, HALL, events.remove(B, last=4))
+    assert move.event_hash() not in removal.refs
+    cut = scene.replay(HALL)
+    assert cut.settled and cut.missing == {} and KETTLE_ID not in cut.inside
+    assert refused(cut) == [(4, "the author has been removed from the place")]
+    scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    back = scene.replay(HALL)
+    assert not back.settled and back.missing == {GHOST: {BOB_ADDRESS}}
+    assert KETTLE_ID in back.inside and back.refusals == []
+
+
+def test_a_long_chain_of_events_that_point_at_nothing_names_each_of_them() -> None:
+    """Bob signs three hundred moves, each pointing at the one before and
+    at another event that does not exist. The state names every one of
+    those as missing behind Bob's events. The replay walks back from all
+    of Bob's events at once: a walk from each would pass the chain once
+    for every link, and eight thousand such events took half a minute."""
+    scene, move = a_move_that_points_at_nothing()
+    ghosts, previous = {GHOST}, move
+    for n in range(300):
+        ghost = f"{n:064x}"
+        previous = sign_envelope(Envelope(
+            channel=HALL.channel_id(), author=BOB_ADDRESS, seq=previous.seq + 1,
+            kind=EventKind.CONTROL, refs=tuple(sorted((previous.event_hash(), ghost))),
+            inline=events.encode(events.move(KETTLE_ID, at=SPOT))), BOB_KEY)
+        scene.written.append(previous)
+        ghosts.add(ghost)
+    state = scene.replay(HALL)
+    assert not state.settled and state.missing == {ghost: {BOB_ADDRESS} for ghost in ghosts}
+
+
+def test_one_event_that_points_at_nothing_spoils_its_authors_log_for_good() -> None:
+    """What the removal cannot mend. Alice removes Bob and lets him back
+    in. The old move stays shut out. But Bob's next event must point at
+    his event before it, which is that move, so it has the unreadable
+    event in its past, and the hall is unsettled again. Alice can remove
+    him once more. Under this key Bob can sign nothing that settles."""
+    scene, _ = a_move_that_points_at_nothing()
+    assert last_of(scene.events(HALL), BOB_ADDRESS, ALICE_ADDRESS) == 3
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=3))
+    scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    assert scene.replay(HALL).settled
+    again = scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT))
+    state = scene.replay(HALL)
+    assert again.event_hash() in state.counted and KETTLE_ID in state.inside
+    assert not state.settled and state.missing == {GHOST: {BOB_ADDRESS}}
+    assert last_of(scene.events(HALL), BOB_ADDRESS, ALICE_ADDRESS) == 3
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=3))
+    state = scene.replay(HALL)
+    assert state.settled and KETTLE_ID not in state.inside
+    assert refused(state) == [(4, "signed after the owner's removal"),
+                              (5, "signed after the owner's removal")]
 
 
 def test_a_word_about_one_whose_making_was_not_read_leaves_the_reader_unsettled() -> None:
@@ -461,11 +578,12 @@ def test_a_role_is_refused_while_the_makings_own_past_is_unread() -> None:
         inline=events.encode(events.ask(MALLORY.entity_id()))), MALLORY_KEY)
     read = [*scene.events(HALL), loose, asked]
     alice = scene.author(ALICE_KEY)
-    # Her role for Mallory does not point at the loose making, so it comes
-    # before all that Mallory signed (section 7.5) and finds nobody there.
+    # Her words for Mallory point neither at the loose making nor at the
+    # request after it, so they come before all that Mallory signed
+    # (section 7.5) and find nobody there, and no request.
     for word, why in ((events.give(MALLORY.entity_id(), "guest"),
                        "this entity is not known here"),
-                      (events.accept(asked.event_hash(), role="guest"), PAST_UNREAD)):
+                      (events.accept(asked.event_hash(), role="guest"), NO_REQUEST)):
         state = replay(HALL, [*read, alice.draft(HALL, word, read)])
         assert state.roles == {} and MALLORY.entity_id() not in state.inside
         assert [refusal.reason for refusal in state.refusals] == [why]
@@ -475,3 +593,77 @@ def test_a_role_is_refused_while_the_makings_own_past_is_unread() -> None:
     assert state.settled and state.out == {MALLORY_ADDRESS}
     assert [refusal.event for refusal in state.refusals] == [
         loose.event_hash(), asked.event_hash()]
+
+
+# --- a log that lapses, and who came in after it ------------------------------------
+
+def _carol_comes_in_last():  # type: ignore[no-untyped-def]
+    """Alice's hall. Bob comes in as a guest. Mallory, a stranger, makes
+    herself known and is never let in. Bob makes his kettle known, and that
+    event points at Mallory's, as an honest event points at a stranger's
+    newest. Then Carol comes in as a guest: her making points at Bob's
+    newest event. Returns the scene and Mallory's and Carol's makings."""
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    mallorys = scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    kettle = scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
+    carols = scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    asked = scene.write(CAROL_KEY, HALL, events.ask(CAROL.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    assert mallorys.event_hash() in kettle.refs and kettle.event_hash() in carols.refs
+    return scene, mallorys, carols
+
+
+def test_a_guests_lapsed_log_keeps_out_whoever_came_in_after_it() -> None:
+    """What the first version leaves open (section 7.12). Bob's log lapses.
+    A new reader holds every event of Alice's and Carol's. It cannot count
+    Bob, and it cannot count Carol either, though Alice said yes to her:
+    Carol's making points at an event of Bob's, so where her events fall
+    is not known. The reader is told that it is not settled. No new word
+    of Alice's or Carol's helps, because Carol's log is one chain and all
+    of it hangs on the event that is out of reach. What helps is Bob's
+    log: anyone who kept a copy may publish it again (D17)."""
+    C = CAROL.entity_id()
+    scene, _, _ = _carol_comes_in_last()
+    full = scene.replay(HALL)
+    assert full.settled and full.roles == {B: "guest", C: "guest"}
+
+    def held():  # type: ignore[no-untyped-def]
+        return [env for env in scene.events(HALL) if env.author != BOB_ADDRESS]
+
+    state = replay(HALL, held())
+    assert state.inside == {} and state.roles == {} and not state.settled
+    assert [refusal.reason for refusal in state.refusals] == [NO_REQUEST, PAST_UNREAD]
+    assert len(state.unmet) == 2 and list(state.missing.values()) == [{ALICE_ADDRESS}]
+    scene.write(ALICE_KEY, HALL, events.give(C, "steward"))
+    scene.write(CAROL_KEY, HALL, events.leave(C))
+    again = scene.write(CAROL_KEY, HALL, events.ask(C))
+    scene.write(ALICE_KEY, HALL, events.accept(again.event_hash(), role="guest"))
+    state = replay(HALL, held())
+    assert state.inside == {} and state.roles == {} and not state.settled
+    assert [refusal.reason for refusal in state.refusals] == [
+        NO_REQUEST, PAST_UNREAD, MAKING_UNREAD, PAST_UNREAD]
+    back = scene.replay(HALL)
+    assert back.settled and back.refusals == []
+    assert back.roles == {B: "guest", C: "guest"} and C in back.inside
+
+
+def test_a_strangers_lapsed_log_keeps_out_whoever_came_in_after_it() -> None:
+    """The same with a stranger's log (section 7.12). Mallory signed one
+    event and holds no role. A new reader who cannot read it still counts
+    Bob, who came in before. It cannot count Carol, who came in after an
+    event of Bob's that points at Mallory's. So one event of anybody's,
+    left to lapse, keeps later comers out for every new reader, until
+    somebody who kept it publishes it again."""
+    C = CAROL.entity_id()
+    scene, mallorys, _ = _carol_comes_in_last()
+    state = replay(HALL, [env for env in scene.events(HALL) if env.author != MALLORY_ADDRESS])
+    assert set(state.inside) == {B} and state.roles == {B: "guest"}
+    assert [refusal.reason for refusal in state.refusals] == [PAST_UNREAD]
+    assert not state.settled
+    assert state.missing == {mallorys.event_hash(): {ALICE_ADDRESS, BOB_ADDRESS}}
+    assert state.in_doubt(KETTLE_ID) and not state.in_doubt(BENCH_ID)
+    full = scene.replay(HALL)
+    assert full.settled and full.roles == {B: "guest", C: "guest"}

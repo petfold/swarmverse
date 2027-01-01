@@ -89,7 +89,7 @@ def test_going_through_the_door(run) -> None:  # type: ignore[no-untyped-def]
     assert ok(run, "go hall-door --with kettle --as bob") == (
         "bob went through hall-door into kitchen with kettle")
     assert ok(run, "where kettle") == "kettle is in kitchen"
-    assert ok(run, "find hall kitchen --where of(bob) in(kitchen)") == "kettle"
+    assert ok(run, "find hall kitchen --where owned-by(bob) in(kitchen)") == "kettle"
     assert ok(run, "find hall kitchen --where door") == "hall-door"
     assert ok(run, "find hall kitchen --where acts in(hall)") == "nothing"
     assert ok(run, "root hall kitchen") == World(run.home).filed("hall", "kitchen").root
@@ -338,8 +338,10 @@ def test_look_says_when_a_place_is_not_settled_and_a_removal_can_cut_the_cause_o
         run, tmp_path) -> None:
     """Bob signs, by hand, a move that points at an event which does not
     exist. `look` says that the hall is not settled and whose event is at
-    fault. Alice removes Bob and accepts his events only up to the one
-    before: the hall is settled again."""
+    fault. Alice removes Bob. Her removal accepts his events up to the
+    last that her home has read with all that it points at, the one
+    before: the hall is settled again, and stays so when she lets Bob
+    back in."""
     from ucomm.envelope import Envelope, EventKind
     from ucomm.signing import address_of, sign_envelope
 
@@ -364,5 +366,7 @@ def test_look_says_when_a_place_is_not_settled_and_a_removal_can_cut_the_cause_o
     assert look.splitlines()[-2:] == [
         "not settled: this home has not read everything",
         "  an event that bob pointed at was not read: abababab"]
-    ok(run, f"remove hall bob --last {len(mine)} --as alice")
+    ok(run, "remove hall bob --as alice")
+    assert "not settled" not in ok(run, "look hall")
+    ok(run, "give hall bob guest --as alice")
     assert "not settled" not in ok(run, "look hall")

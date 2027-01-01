@@ -30,7 +30,7 @@ from .entity import VERBS, Founding, FoundingError
 from .events import Op
 from .filing import Filed, file
 from .place import LOCAL, PlaceError, PlaceFounding
-from .replay import State, last_of, replay
+from .replay import NO_REQUEST, PAST_UNREAD, State, last_of, replay
 
 
 class WorldError(Exception):
@@ -203,6 +203,9 @@ class World:
         state = replay(founding, [*seen, draft])
         for refusal in state.refusals:
             if refusal.event == draft.event_hash():
+                if refusal.reason == NO_REQUEST and op.get("ask") in state.asks:
+                    # The request waits, but the draft could not point at it.
+                    raise Refused(PAST_UNREAD)
                 raise Refused(refusal.reason)
         author.keep(draft)
         return state
@@ -229,12 +232,16 @@ class World:
     def removal(self, place: str, name: str, last: int | None = None) -> Op:
         """The event with which the owner of `place` removes `name`. For one
         who acts it names the last of their events that the owner accepts:
-        `last`, or else the last that stands in an unbroken log at this
-        home. A lower number also takes back what they did after it."""
+        `last`, or else the last that the owner has read. That is one which
+        this home holds with all that it points at, or which an event of
+        the owner's has in its past. A lower number also takes back what
+        they did after it."""
         founding = self.entity(name)
         if founding.key is None or last is not None:
             return ev.remove(founding.entity_id(), last=last)
-        return ev.remove(founding.entity_id(), last=last_of(self.events(place), founding.key))
+        owner = self.state(place).records.get(self.place(place).owner)
+        return ev.remove(founding.entity_id(), last=last_of(
+            self.events(place), founding.key, None if owner is None else owner.key))
 
     def where(self, name: str) -> list[str]:
         """The names of the places, among those the home knows, that

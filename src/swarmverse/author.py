@@ -15,11 +15,12 @@ from ucomm.envelope import Envelope, EventKind
 from ucomm.signing import address_of, sign_envelope
 from ucomm.store import RecordStoreAuthorLog
 
-from .events import ACCEPT, Op, encode
+from .events import ACCEPT, REMOVE, Op, encode
 from .place import PlaceFounding
-from .replay import replay
+from .replay import newest_read, replay
 
-# The most events of strangers that one event points at.
+# The most events that one event points at beyond its author's own, unless
+# those who matter in the place take more: strangers fill what room is left.
 MAX_REFS = 32
 
 
@@ -42,14 +43,29 @@ class Author:
         it, and return it.
 
         The event points at the author's previous event in the place, so the
-        log is a chain, and at the newest of the events in `seen` that count
-        and whose whole past is in `seen`: those that no other such event
-        points at. Pass what the author has read of the place; an event
-        counts as later than everything it points at.
+        log is a chain. Pass what the author has read of the place in
+        `seen`; an event counts as later than everything it points at.
 
-        It points at nothing that does not count. Otherwise a stranger's
-        events, which not every reader holds, would settle where an honest
-        event falls in the order, and could swell it without limit."""
+        Of each one who matters in the place, it points at the newest event
+        whose whole past is in `seen`, whether the rules took that event or
+        refused it (`newest_read`). So what its author has read of them is
+        in its past, whatever strangers sign around it.
+
+        Of the strangers' events it points at the newest that count and
+        that no other such event points at, as far as there is room. It
+        points at no stranger's event that does not count. Otherwise
+        strangers' events, which not every reader holds, would settle where
+        an honest event falls in the order, and could swell it without
+        limit.
+
+        A removal of one who acts also points at the newest event of the
+        key it removes whose whole past is in `seen`, taken or refused,
+        though that key may be a stranger's. The number that the removal
+        names is then never above what the removal has in its past.
+
+        It points at no event whose past is not all in `seen`, not even at
+        the request that it says yes to. Such a yes does not count, and
+        the author's log stays one whose whole past can be read."""
         return self.keep(self.draft(place, op, seen))
 
     def draft(self, place: PlaceFounding, op: Op, seen: Iterable[Envelope] = ()) -> Envelope:
@@ -60,15 +76,27 @@ class Author:
         refs = {env.event_hash() for env in mine[-1:]}
         others = [env for env in seen if env.channel == place.channel_id()]
         state = replay(place, [*others, *mine])
-        heads = [(event, author) for event, author in state.heads if author != self.address]
-        # Every head of one who matters in the place, and the newest of the
-        # strangers' as far as there is room: strangers are many and cheap.
-        chosen = [event for event, author in heads if state.standing(author)]
-        strangers = [event for event, author in heads if not state.standing(author)]
-        chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
-        if op.get("op") == ACCEPT and isinstance(op.get("ask"), str):
-            chosen.append(op["ask"])            # a yes comes after its request
         named = op.get("entity")
+        # A removal names the last event of a key that its author accepts,
+        # so it comes after all that the author has read of that key, though
+        # the key may not matter in the place.
+        removed: set[str] = set()
+        if op.get("op") == REMOVE and isinstance(named, str) and named in state.known:
+            removed = {key for key in [state.known[named].founding.key] if key is not None}
+        # What the author has read of everyone who matters in the place,
+        # and the newest of the strangers' as far as there is room:
+        # strangers are many and cheap.
+        chosen = newest_read(state, [*others, *mine], but=self.address, also=removed)
+        matter = state.those_who_matter() | removed
+        strangers = [event for event, author in state.heads
+                     if author != self.address and author not in matter]
+        chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
+        ask = op.get("ask")
+        if op.get("op") == ACCEPT and isinstance(ask, str) and ask in state.whole:
+            # A yes comes after its request. Not if the request's own past
+            # was not read: the yes would carry an unread event into its
+            # author's log, and no later event of that log would be sure.
+            chosen.append(ask)
         if isinstance(named, str) and state.made.get(named) in state.whole:
             # A word about an entity comes after its making. Not if the
             # making's own past was not read: the word would be unsure too.

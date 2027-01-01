@@ -104,7 +104,7 @@ def file_facts(facts, shuffle_seed=None):
     """File the present facts in a fresh OntoDAG store; return the store and its root."""
     dag = EagerOntoDAG(RecordStore(MemoryBytesStore()))
     prelude.apply(dag)
-    dag.put("of", ["transitive-dimension"])
+    dag.put("owned-by", ["transitive-dimension"])
     for axis in ("east", "north"):
         dag.put(axis, ["linear-dimension(length)", "signed-dimension"])
     dag.put("square", [])
@@ -114,7 +114,7 @@ def file_facts(facts, shuffle_seed=None):
     if shuffle_seed is not None:
         random.Random(shuffle_seed).shuffle(items)
     for entity, fact in items:
-        dag.put(entity, ["in(square)", f"of({NAMES[fact['of']]})",
+        dag.put(entity, ["in(square)", f"owned-by({NAMES[fact['of']]})",
                          f"east({fact['east']})", f"north({fact['north']})"])
     return dag, dag.commit()
 
@@ -138,7 +138,7 @@ dag_b, root_b = file_facts(facts_b, shuffle_seed=7)          # filed in another 
 print("root of reader A:", root_a)
 print("root of reader B:", root_b)
 print("the two roots are equal:", root_a == root_b)
-print("what of Bob's is in the square:", names(dag_a.get(["in(square)", "of(bob)"])))
+print("what of Bob's is in the square:", names(dag_a.get(["in(square)", "owned-by(bob)"])))
 print("what lies in the west of the square:", names(dag_a.get(["in(square)", "east(0m..2m)"])))
 
 forged = events_a[0].__class__(**{**events_a[0].__dict__, "inline": b'{"op": "remove", "entity": "bench"}'})
