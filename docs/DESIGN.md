@@ -10,7 +10,9 @@ mended, the rules that came of that are proposals too, and §7.12 lists
 what stays open. On 1 January 2027 a review by another reader named two
 more faults. A rule that Peter agreed to mends one (D30). The other
 stays, and §11 puts the questions that the review and Peter's remarks of
-that day raise. Until 24 December 2026 the project was called
+that day raise. The night after, a third reader was set to break that
+rule as built. The order held. Six faults around it are mended, and
+§7.12 lists what stays. Until 24 December 2026 the project was called
 "metaswarm" (D28).
 
 Each section says how firm it is:
@@ -1069,6 +1071,47 @@ These are limits of what is built, not decisions.
     stands, and a new reader starts from there (Q16). For the stranger's
     case there is a smaller one: honest events stop pointing at
     strangers' events (Q17).
+- **What the review of the ordering rule found.** On the night of
+  1 January 2027 a third reader was set to break D30 as built. The order
+  held. On 1,549 generated histories it was the same for every order of
+  arrival, each event of the owner's had its own past in front of it and
+  nothing else, and every reader who lacked part of that past was told
+  that the place is not settled. The faults lay around the rule. Six are
+  mended, each with a test, and the same search found nothing new on
+  1,400 histories afterwards.
+  - *What an honest event pointed at* (§9). Strangers could keep a
+    guest's event out of the owner's past. And an event that the rules
+    had refused was tried again after each later event of the owner's.
+    An honest event now points at the newest event that its author has
+    read of everyone who matters, refused or not.
+  - *The number that a removal names* (§7.7). The command line named the
+    end of the removed one's log. That accepted an event that nobody can
+    read in full, and it counted again when the owner let its author
+    back in. The command line now names the last event that the owner
+    has read.
+  - *Three faults of the first version.* A steward's yes that named an
+    event left out by a removal stopped the replay with an error, for
+    every reader. A guest's chain of events that each point at nothing
+    took time that grew with the square of its length. And an envelope
+    built by hand could carry an event's bytes as text, keep its hash,
+    and stand in for it.
+
+  These stay.
+  - A steward whom nobody removed can undo his own yes in a second way,
+    with no twin. A thing that names his key is removed, and the removal
+    names his newest number. Later he signs for the thing, and the
+    removal falls on his key as far back as that number (§7.7). Q15 asks
+    about both ways.
+  - An event that no event of the owner's has in its past comes after
+    each new event of the owner's, and is judged afresh there. That is
+    so of a stranger's events, and of a guest's for as long as the
+    owner's home cannot read all that they point at. Such an event can
+    count long after it was signed, and two of them can change places
+    when the owner reads one. In the guest's case a reader is told all
+    the while that the place is not settled
+    (`tests/test_owners_clock.py`).
+  - One event that points at nothing spoils its author's log for good
+    (§7.7).
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Replay from the first event, every time.** A reader keeps no state
@@ -1320,6 +1363,13 @@ Alice's yes to Carol finds the ground taken
 (`tests/test_owners_clock.py`). A removal has a rule for this already
 (§7.7): of two such events, the one that the removal had read stands.
 
+There is a second way, with no twin (§7.12). A guest's gnome names Bob's
+key, and Alice removes the gnome: her removal names Bob's newest number.
+Bob, a steward, then lets Carol in, and Alice reads that and builds on
+it. Months later Bob signs one event for the gnome. The old removal now
+falls on his key as far back as its number, and his yes to Carol counts
+no more.
+
 - **A. The one that the owner read first stands.** Of two events with one
   author and one number, the one that an earlier event of the owner's log
   has in its past counts, and the other is left out. If one event of the
@@ -1328,7 +1378,9 @@ Alice's yes to Carol finds the ground taken
   in its place and in its author's log. No new kind of event. The
   removal's rule becomes a case of it. Against: a fork then costs its
   author nothing, where today it costs the rest of the log. And it is one
-  more rule that reads the owner's log.
+  more rule that reads the owner's log. For the second way the like rule
+  would be: a removal that falls on a key only later does not reach back
+  past what the owner's events since have read and counted.
 - **B. As now.** A fork ends the log, and the owner's answer is to remove
   its author and name the event to keep. For: nothing to build. Against:
   until the owner sees the fork and removes, it has undone what others
@@ -1339,8 +1391,10 @@ Alice's yes to Carol finds the ground taken
   lapsed logs. Against: between two checkpoints the hole stays, and Q16
   is the larger step.
 
-Recommendation: A. It closes the last way that Claude knows in which a
-guest can change what the owner had read, and the removal already works
+Recommendation: A, for both ways. They are the two ways that Claude
+knows in which somebody can change what had counted in the past of an
+event of the owner's. The review of the rule searched generated
+histories for a third and found none (§7.12). The removal already works
 so.
 
 #### Q16. Should the owner sign checkpoints that a new reader starts from?

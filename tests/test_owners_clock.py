@@ -284,6 +284,40 @@ def test_strangers_cannot_keep_what_the_owner_has_read_out_of_her_events() -> No
     assert state.order.index(away.event_hash()) < state.order.index(yes.event_hash())
 
 
+def test_two_moves_that_the_owner_has_not_read_can_change_places() -> None:
+    """What the rule leaves open (section 7.12). Carol's move next door
+    points at an event that nobody holds, so Alice's home cannot read it
+    in full and no event of hers points at it. Bob's move across the line
+    is honest. While Alice signs nothing the merge alone orders the two,
+    and in some histories Carol's comes first and Bob's is refused.
+    Alice's next event then has Bob's move in its past and not Carol's:
+    Bob's comes first and counts, and Carol's is refused. All the while
+    the reader is told that the globe is not settled."""
+    for extra in range(64):                      # until the hashes put Carol's move first
+        scene = with_two_plots()
+        for n in range(extra):
+            a_lamp(scene, 100 + n)
+        last = [env for env in scene.events(GLOBE) if env.author == CAROL_ADDRESS][-1]
+        carols = sign_envelope(Envelope(
+            channel=GLOBE.channel_id(), author=CAROL_ADDRESS, seq=last.seq + 1,
+            kind=EventKind.CONTROL, refs=tuple(sorted((last.event_hash(), "ab" * 32))),
+            inline=events.encode(events.move(CAROLS.place_id, at=NEXT_DOOR))), CAROL_KEY)
+        scene.written.append(scene.author(CAROL_KEY).keep(carols))
+        bobs = scene.write(BOB_KEY, GLOBE, events.move(BOBS.place_id, at=ACROSS))
+        before = scene.replay(GLOBE)
+        if carols.event_hash() in before.counted:
+            break
+    assert carols.event_hash() in before.counted
+    assert [(r.event, r.reason) for r in before.refusals] == [(bobs.event_hash(), TAKEN)]
+    assert not before.settled
+    read = a_lamp(scene)
+    assert bobs.event_hash() in read.refs and carols.event_hash() not in read.refs
+    after = scene.replay(GLOBE)
+    assert [(r.event, r.reason) for r in after.refusals] == [(carols.event_hash(), TAKEN)]
+    assert after.inside[BOBS.place_id] == GLOBE.position(ACROSS)
+    assert not after.settled
+
+
 def test_a_twin_of_an_old_event_still_undoes_it() -> None:
     """What the rule leaves open (section 7.12). Bob moved his plot away,
     and Alice, who had read that, gave Carol the ground that he left. Bob

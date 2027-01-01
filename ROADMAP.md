@@ -16,10 +16,11 @@ Last updated 1 January 2027.
 - [ ] **M1: one world in memory.** Built on 25 December 2026, then
       attacked by a second reader and mended. A review of 1 January 2027
       named two more faults: one is mended (D30) and one stays (§7.12).
-      The choices made in building and mending are proposals (DESIGN.md
-      §7.3 to §7.12). Two boxes are open: a "place" profile in ucomm,
-      which lies in another repository, and the points that the reviews
-      left open.
+      The night after, a third reader attacked D30 as built: the order
+      held, and six faults around it are mended. The choices made in
+      building and mending are proposals (DESIGN.md §7.3 to §7.12). Two
+      boxes are open: a "place" profile in ucomm, which lies in another
+      repository, and the points that the reviews left open.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
 - [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
@@ -171,11 +172,18 @@ state (§9).
       property test holds the order on generated histories.
 - [x] The second fault of that review pinned by tests as it stands: a
       log that lapses keeps out whoever came in after it (§7.12).
+- [x] A third reader set to break the owner's clock as built, on the
+      night of 1 January 2027. The order held on 1,549 generated
+      histories. Six faults around it are mended, each in a commit with
+      a test: what an honest event points at (§9), the number that a
+      removal names (§7.7), an error that stopped the replay, a slow
+      walk, and an envelope that stood in for another event. §7.12
+      lists what stays.
 - [ ] The points that the reviews left open (§7.12): what others sign
-      between two events of the owner's, a fork that undoes what others
-      built on it (Q15), a log that lapses (Q16, Q17), and whether a
-      helper needs the owner's yes for itself. They wait for Peter's
-      word.
+      between two events of the owner's, a fork or a late-falling
+      removal that undoes what others built on an event (Q15), a log
+      that lapses (Q16, Q17), and whether a helper needs the owner's yes
+      for itself. They wait for Peter's word.
 
 ## M2: on Swarm
 
