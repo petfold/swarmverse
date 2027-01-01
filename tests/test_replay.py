@@ -22,7 +22,7 @@ from cast import (
     founded,
 )
 from ucomm.envelope import Envelope, EventKind
-from ucomm.signing import sign_envelope
+from ucomm.signing import address_of, sign_envelope
 
 from swarmverse import events
 from swarmverse.entity import Founding
@@ -503,6 +503,36 @@ def test_an_event_that_carries_its_bytes_as_text_is_left_out() -> None:
     assert honest.roles == {B: "guest"}
     assert replay(HALL, [*rest, alias, yes]) == replay(HALL, [*rest, yes, alias]) == honest
     assert replay(HALL, [*rest, alias]) == replay(HALL, rest)
+
+
+def test_the_keys_that_matter_are_those_with_standing() -> None:
+    """`those_who_matter` finds in one pass what `standing` says of each
+    key: the owner, a guest, and a helper of the guest's who signs for a
+    thing that is inside. Not a stranger who is only known, nor one whose
+    request waits, nor the maker of a thing that never came in."""
+    from cast import key
+
+    scene = founded()
+    robot_key = key("77")
+    robot_address = address_of(robot_key)
+    robot = Founding(maker=BOB_ADDRESS, name="robot", key=robot_address, can=("own", "speak"))
+    tray = Founding(maker=robot_address, name="tray")
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    scene.write(BOB_KEY, HALL, events.make(robot, owner=B))
+    scene.write(robot_key, HALL, events.make(tray, owner=robot.entity_id()))
+    scene.write(BOB_KEY, HALL, events.move(tray.entity_id(), at={"east": "1m..2m"}))
+    scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    scene.write(CAROL_KEY, HALL, events.ask(CAROL.entity_id()))
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    state = scene.replay(HALL)
+    assert tray.entity_id() in state.inside and state.refusals == []
+    assert state.those_who_matter() == {ALICE_ADDRESS, BOB_ADDRESS, robot_address}
+    everyone = {env.author for env in scene.events(HALL)} | {"0x" + "00" * 20}
+    assert len(everyone) == 6
+    for address in everyone:
+        assert state.standing(address) == (address in state.those_who_matter())
 
 
 def test_a_place_under_unknown_rules_is_not_replayed() -> None:

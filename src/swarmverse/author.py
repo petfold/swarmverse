@@ -87,9 +87,9 @@ class Author:
         # and the newest of the strangers' as far as there is room:
         # strangers are many and cheap.
         chosen = newest_read(state, [*others, *mine], but=self.address, also=removed)
+        matter = state.those_who_matter() | removed
         strangers = [event for event, author in state.heads
-                     if author != self.address and author not in removed
-                     and not state.standing(author)]
+                     if author != self.address and author not in matter]
         chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
         ask = op.get("ask")
         if op.get("op") == ACCEPT and isinstance(ask, str) and ask in state.whole:

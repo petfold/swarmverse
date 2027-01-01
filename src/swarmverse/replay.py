@@ -177,11 +177,27 @@ class State:
                 or any(self.known[entity].founding.key == key for entity in self.roles)
                 or any(key in self.keys_for(entity) for entity in self.inside))
 
+    def those_who_matter(self) -> set[str]:
+        """Every key that matters in the place as it stands (`standing`),
+        found in one pass over the roles and over what is inside. Asking
+        `standing` of each key in turn goes over all of these every time."""
+        keys = {self.place.place.maker}
+        if self.owner_key is not None:
+            keys.add(self.owner_key)
+        for entity in self.roles:
+            key = self.known[entity].founding.key
+            if key is not None:
+                keys.add(key)
+        for entity in self.inside:
+            keys |= self.keys_for(entity)
+        return keys
+
     def doubted(self) -> set[str]:
         """The keys whose logs may say more than the reader has read: those
         the reader could not read to the end, and those with a gap, if the
         key matters here. What these keys sign for is not known for sure."""
-        return set(self.unread) | {key for key in self.gaps if self.standing(key)}
+        matter = self.those_who_matter() if self.gaps else set()
+        return set(self.unread) | {key for key in self.gaps if key in matter}
 
     def blurred(self) -> set[str]:
         """The keys with an event that counts and has an unread event in
@@ -702,15 +718,13 @@ def newest_read(state: State, events: Iterable[Envelope], but: str | None = None
         event = _hash(env)
         if event is not None and event in taken:
             by_hash.setdefault(event, env)
-    matters: dict[str, bool] = dict.fromkeys(also, True)
+    matter = state.those_who_matter() | set(also)
     newest: dict[str, Envelope] = {}
     for event, env in by_hash.items():
-        if env.author == but or event not in state.unbroken or event not in state.whole:
+        if (env.author == but or env.author not in matter
+                or event not in state.unbroken or event not in state.whole):
             continue
-        if env.author not in matters:
-            matters[env.author] = state.standing(env.author)
-        if matters[env.author] and (env.author not in newest
-                                    or env.seq > newest[env.author].seq):
+        if env.author not in newest or env.seq > newest[env.author].seq:
             newest[env.author] = env
     place = {event: index for index, event in enumerate(state.order)}
     chosen: list[str] = []
