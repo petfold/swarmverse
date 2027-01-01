@@ -376,17 +376,21 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     # read it. So what is missing matters only behind the events of those
     # who matter here, or did when the event fell: who made or own the
     # place, hold a role or have something inside.
+    behind: dict[str, list[str]] = {}
     for env, stood in blurry:
-        if not stood and not state.standing(env.author):
-            continue
-        todo, passed = [env.event_hash()], {env.event_hash()}
+        if stood or state.standing(env.author):
+            behind.setdefault(env.author, []).append(env.event_hash())
+    # One walk for each author, from all of that author's events at once:
+    # a walk for each event would pass a long chain once for every link.
+    for author, starts in behind.items():
+        todo, passed = list(starts), set(starts)
         while todo:
             for ref in refs[todo.pop()]:
                 if ref in passed:
                     continue
                 passed.add(ref)
                 if ref not in refs:
-                    state.missing.setdefault(ref, set()).add(env.author)
+                    state.missing.setdefault(ref, set()).add(author)
                 elif ref not in whole:
                     todo.append(ref)
     for request in state.unmet:

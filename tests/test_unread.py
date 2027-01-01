@@ -443,6 +443,26 @@ def test_a_removal_that_accepts_an_unread_event_cuts_it_off_only_while_he_is_out
     assert KETTLE_ID in back.inside and back.refusals == []
 
 
+def test_a_long_chain_of_events_that_point_at_nothing_names_each_of_them() -> None:
+    """Bob signs three hundred moves, each pointing at the one before and
+    at another event that does not exist. The state names every one of
+    those as missing behind Bob's events. The replay walks back from all
+    of Bob's events at once: a walk from each would pass the chain once
+    for every link, and eight thousand such events took half a minute."""
+    scene, move = a_move_that_points_at_nothing()
+    ghosts, previous = {GHOST}, move
+    for n in range(300):
+        ghost = f"{n:064x}"
+        previous = sign_envelope(Envelope(
+            channel=HALL.channel_id(), author=BOB_ADDRESS, seq=previous.seq + 1,
+            kind=EventKind.CONTROL, refs=tuple(sorted((previous.event_hash(), ghost))),
+            inline=events.encode(events.move(KETTLE_ID, at=SPOT))), BOB_KEY)
+        scene.written.append(previous)
+        ghosts.add(ghost)
+    state = scene.replay(HALL)
+    assert not state.settled and state.missing == {ghost: {BOB_ADDRESS} for ghost in ghosts}
+
+
 def test_one_event_that_points_at_nothing_spoils_its_authors_log_for_good() -> None:
     """What the removal cannot mend. Alice removes Bob and lets him back
     in. The old move stays shut out. But Bob's next event must point at
