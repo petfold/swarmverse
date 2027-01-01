@@ -807,15 +807,19 @@ out. And the removal names a number.
   event of the key with a higher number counts, wherever the merge puts it
   and whatever it points at. A log is one chain with one event for each
   number (§7.5), so the number settles exactly what counts. The owner
-  names the last event of the removed one that stands in an unbroken log
-  as the owner has read it. That is not always the highest number read:
-  an author who expects to be removed can publish a far number and leave
-  those below it unsigned, to fill them in later. What the owner had not
-  read does not count. The number does what the order cannot. It lets the
-  owner refuse events that the owner had read. It says which of two
-  events with one number stands. And it keeps dead what the removed one
-  signed while out, if the owner lets them back: with a far number, all
-  of that would count from the owner's new word on.
+  names the last event of the removed one that the owner has read. Such
+  an event stands in an unbroken log. And the owner's home holds it with
+  all that it points at, or an event of the owner's has it in its past.
+  That is not always the highest number read: an author who expects to
+  be removed can publish a far number and leave those below it unsigned,
+  to fill them in later. Nor is it always the end of the unbroken log:
+  the newest event may point at one that nobody can read (§9). What the
+  owner had not read does not count. The number does what the order
+  cannot. It lets the owner refuse events that the owner had read. It
+  says which of two events with one number stands. And it keeps dead
+  what the removed one signed while out, if the owner lets them back:
+  with a far number, all of that would count from the owner's new word
+  on.
 - **The bar falls on the key,** under every name it acts by, because the
   world sees keys (§5.4).
 - **But only on a key that has signed for the entity.** A founding record
@@ -857,14 +861,20 @@ out. And the removal names a number.
   neither, the fork ends the log as before.
 - **An accepted event that the removal had not read comes after it**
   (§7.5). The owner may name a number higher than the last event that
-  the removal points at. The events in between are accepted by number,
-  find their author with no standing, and do nothing.
+  the removal points at. The events in between are accepted by number.
+  They find their author with no standing and do nothing, for as long
+  as the author is out. If the owner lets the author back in, they count
+  from then on. So the command line never names such a number unasked:
+  it names the last event that the owner has read.
 - **The owner's own key cannot be shut out.**
 
-One cost is known. An author who signs two events with one number is shut
-out of the place from that number on (§7.5). A removed author who did so
-cannot be brought back under that key. A way for the owner to pardon such
-a fork can come with a later version of the rules.
+Two costs are known. An author who signs two events with one number is
+shut out of the place from that number on (§7.5). A removed author who
+did so cannot be brought back under that key. An author who signs an
+event that points at one which does not exist fares no better. Every
+later event of that log has the unreadable event in its past, and the
+place is unsettled whenever one of them counts (§9). A way for the owner
+to pardon such a log can come with a later version of the rules.
 
 ### 7.8 Doors
 
@@ -914,9 +924,11 @@ act from this machine. One command is one signed event, or a view:
 - **Going through a door tries the entry first.** A door gives no consent
   (§7.8), so the command checks that the entry would count before anybody
   leaves. Nobody is left outside both rooms.
-- **A removal names the last event of the one removed that stands in an
-  unbroken log** at this home (§7.7). With `--last N` the owner names an
-  earlier one, and so also takes back what the removed one did after it.
+- **A removal names the last event of the one removed that the owner
+  has read** (§7.7): the last that this home holds with all that it
+  points at, or that an event of the owner's has in its past. With
+  `--last N` the owner names an earlier one, and so also takes back what
+  the removed one did after it.
 - **The keys are plain files.** That is enough for trying the world out,
   and it is said in the help text. Keys held safely, for instance by the
   Freedom browser, come with M4.
@@ -1201,8 +1213,14 @@ stranger who points at nothing stirs up no doubt. A guest who points at
 an event that does not exist does: no reader can ever read it, and the
 place would stay unsettled for good. The owner's removal ends that. An
 honest author points at no event whose past is unread, so no event of
-the owner's has read the pointing event. It comes after the removal,
-with all that Bob signed after it, and counts for nothing.
+the owner's has read the pointing event, and the removal names the
+number of the event before it (§7.7). The pointing event is shut out by
+number, with all that Bob signed after it, and stays shut out if Alice
+lets Bob back in. What Bob signs from then on is another matter. Each of
+his events points at the one before, so each has the unreadable event
+in its past, and the place is unsettled again as soon as one counts.
+Alice can remove him once more. Under that key, Bob can sign nothing
+that settles.
 
 The same holds for an event that the rules refused. Alice gives Bob a
 role. A reader who holds her log and not his does not know Bob, and

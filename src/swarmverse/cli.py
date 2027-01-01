@@ -494,7 +494,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("entity")
     sub.add_argument("--last", type=int, metavar="N",
                      help="the last of their events that still counts, as `log` numbers "
-                          "them (default: the last one read)")
+                          "them (default: the last one that the owner has read)")
     sub = add("destroy", _destroy, "destroy an entity of one's own")
     sub.add_argument("place")
     sub.add_argument("entity")

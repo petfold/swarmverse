@@ -229,12 +229,16 @@ class World:
     def removal(self, place: str, name: str, last: int | None = None) -> Op:
         """The event with which the owner of `place` removes `name`. For one
         who acts it names the last of their events that the owner accepts:
-        `last`, or else the last that stands in an unbroken log at this
-        home. A lower number also takes back what they did after it."""
+        `last`, or else the last that the owner has read. That is one which
+        this home holds with all that it points at, or which an event of
+        the owner's has in its past. A lower number also takes back what
+        they did after it."""
         founding = self.entity(name)
         if founding.key is None or last is not None:
             return ev.remove(founding.entity_id(), last=last)
-        return ev.remove(founding.entity_id(), last=last_of(self.events(place), founding.key))
+        owner = self.state(place).records.get(self.place(place).owner)
+        return ev.remove(founding.entity_id(), last=last_of(
+            self.events(place), founding.key, None if owner is None else owner.key))
 
     def where(self, name: str) -> list[str]:
         """The names of the places, among those the home knows, that

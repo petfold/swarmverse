@@ -622,18 +622,42 @@ def _not_read(request: str, authors: dict[str, str], unbroken: set[str],
     return request not in unbroken and stopped.get(author, (0, ""))[1] == MISSING
 
 
-def last_of(events: Iterable[Envelope], key: str) -> int:
-    """The number of the last event of `key` among `events` that stands in
-    its unbroken log, or 0 if there is none. `events` are those of one
-    place. An owner who removes the holder of `key` passes what it has read
-    of the place, and names this number in the removal.
+def last_of(events: Iterable[Envelope], key: str, owner: str | None = None) -> int:
+    """The number of the last event of `key` that the owner has read, or 0
+    if there is none. `events` are what the owner's home holds of one
+    place, and `owner` is the address that signs for the owner. An owner
+    who removes the holder of `key` names this number in the removal.
+
+    The event stands in the key's unbroken log. And either its whole past
+    is among `events`, or an event that `owner` signed has it in its past:
+    the owner had read it then, whatever the home has lost since.
 
     It is not the highest number read. An author who expects to be removed
     can publish a far number and leave those below it unsigned. A removal
-    that named the far number would accept whatever fills the hole later."""
-    mine = [env for env in events if env.author == key and _belongs(env, env.channel)]
-    unbroken, _ = _unbroken(mine)
-    return max((env.seq for env in mine if env.event_hash() in unbroken), default=0)
+    that named the far number would accept whatever fills the hole later.
+
+    Nor is it the last event of the unbroken log, if that one points at an
+    event that was not read. No honest event has such an event in its
+    past, so it comes after the removal. A removal that accepted its
+    number would shut it out only while its author was out: it would count
+    on the day the owner let the author back in."""
+    held: dict[str, Envelope] = {}
+    for env in events:
+        if _belongs(env, env.channel):
+            held.setdefault(env.event_hash(), env)
+    unbroken, _ = _unbroken([env for env in held.values() if env.author == key])
+    read: set[str] = set()
+    for env in in_order(held.values()):
+        if all(ref in read for ref in env.refs):
+            read.add(env.event_hash())
+    todo = [event for event, env in held.items() if env.author == owner]
+    while todo:
+        for ref in held[todo.pop()].refs:
+            if ref in held and ref not in read:
+                read.add(ref)
+                todo.append(ref)
+    return max((env.seq for event, env in held.items()
+                if env.author == key and event in unbroken and event in read), default=0)
 
 
 def newest_read(state: State, events: Iterable[Envelope], but: str | None = None) -> list[str]:

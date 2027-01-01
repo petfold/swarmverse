@@ -352,6 +352,24 @@ def test_last_of_skips_events_that_are_not_signed_by_their_author() -> None:
     assert last_of(read, "0x" + "00" * 20) == 0
 
 
+def test_last_of_stops_before_an_event_whose_past_was_not_read() -> None:
+    """Bob's first event points at Carol's, who is a stranger. A home that
+    has lost Carol's log holds none of Bob's events with all that they
+    point at. Alice's yes to Bob has his request in its past, so she had
+    read that much: her removal names the request, and not Bob's two
+    events since, which she cannot show to have read. With Carol's log at
+    hand it names his newest."""
+    scene = with_bob()
+    read = scene.events(HALL)
+    bobs = sorted((env for env in read if env.author == BOB_ADDRESS), key=lambda env: env.seq)
+    carols = [env.event_hash() for env in read if env.author == CAROL_ADDRESS]
+    assert set(carols) & set(bobs[0].refs) and len(bobs) == 4
+    without = [env for env in read if env.author != CAROL_ADDRESS]
+    assert last_of(without, BOB_ADDRESS) == 0
+    assert last_of(without, BOB_ADDRESS, ALICE_ADDRESS) == 2
+    assert last_of(read, BOB_ADDRESS) == last_of(read, BOB_ADDRESS, ALICE_ADDRESS) == 4
+
+
 def test_the_owner_can_take_back_a_removal_that_came_before_the_removed_showed_up() -> None:
     """Alice shuts Bob out before his first event counts, so the hall does
     not know him. Then she changes her mind. Her word lets him back, though
