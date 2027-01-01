@@ -484,6 +484,27 @@ def test_bytes_that_spell_no_event_do_not_count() -> None:
     assert state.refusals[0].op is None and state.refusals[0].seq == 3
 
 
+def test_an_event_that_carries_its_bytes_as_text_is_left_out() -> None:
+    """ucomm hashes an event's bytes as their hex text. An envelope that
+    carries the text in place of the bytes has the same hash, and its
+    signature verifies, but the rules cannot read what it says. A log read
+    from a store cannot hold one. Built by hand, it is left out, so it
+    cannot take the place of the real event by arriving first."""
+    from ucomm.signing import verify_envelope
+
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(B))
+    yes = scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    alias = dataclasses.replace(yes, inline=yes.inline.hex())
+    assert alias.event_hash() == yes.event_hash() and verify_envelope(alias)
+    rest = scene.events(HALL)[:-1]
+    honest = scene.replay(HALL)
+    assert honest.roles == {B: "guest"}
+    assert replay(HALL, [*rest, alias, yes]) == replay(HALL, [*rest, yes, alias]) == honest
+    assert replay(HALL, [*rest, alias]) == replay(HALL, rest)
+
+
 def test_a_place_under_unknown_rules_is_not_replayed() -> None:
     later = dataclasses.replace(HALL, rules=HALL.rules + 1)
     with pytest.raises(PlaceError):

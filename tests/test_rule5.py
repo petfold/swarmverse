@@ -27,7 +27,7 @@ from ucomm.log import merge_causal
 from swarmverse import events
 from swarmverse.entity import Founding
 from swarmverse.filing import file
-from swarmverse.replay import last_of, replay
+from swarmverse.replay import NO_REQUEST, last_of, replay
 
 A, B, C = ALICE.entity_id(), BOB.entity_id(), CAROL.entity_id()
 BENCH_ID, KETTLE_ID = BENCH.entity_id(), KETTLE.entity_id()
@@ -352,6 +352,24 @@ def test_last_of_skips_events_that_are_not_signed_by_their_author() -> None:
     assert last_of(read, "0x" + "00" * 20) == 0
 
 
+def test_last_of_stops_before_an_event_whose_past_was_not_read() -> None:
+    """Bob's first event points at Carol's, who is a stranger. A home that
+    has lost Carol's log holds none of Bob's events with all that they
+    point at. Alice's yes to Bob has his request in its past, so she had
+    read that much: her removal names the request, and not Bob's two
+    events since, which she cannot show to have read. With Carol's log at
+    hand it names his newest."""
+    scene = with_bob()
+    read = scene.events(HALL)
+    bobs = sorted((env for env in read if env.author == BOB_ADDRESS), key=lambda env: env.seq)
+    carols = [env.event_hash() for env in read if env.author == CAROL_ADDRESS]
+    assert set(carols) & set(bobs[0].refs) and len(bobs) == 4
+    without = [env for env in read if env.author != CAROL_ADDRESS]
+    assert last_of(without, BOB_ADDRESS) == 0
+    assert last_of(without, BOB_ADDRESS, ALICE_ADDRESS) == 2
+    assert last_of(read, BOB_ADDRESS) == last_of(read, BOB_ADDRESS, ALICE_ADDRESS) == 4
+
+
 def test_the_owner_can_take_back_a_removal_that_came_before_the_removed_showed_up() -> None:
     """Alice shuts Bob out before his first event counts, so the hall does
     not know him. Then she changes her mind. Her word lets him back, though
@@ -407,6 +425,43 @@ def test_a_removed_steward_cannot_undo_his_yes_by_signing_a_twin_of_it() -> None
     assert C in after.inside and lamp.entity_id() in after.inside
     assert after.roles == before.roles
     assert file([after]).root == file([before]).root
+
+
+def test_a_yes_to_a_twin_that_the_removal_left_out_is_refused_like_any_other() -> None:
+    """Bob is removed, and signs a second event under a number that the
+    removal accepts: the twin is left out. Carol, a steward, then says yes
+    to the twin as if it were a request. Her yes is refused, as a yes to
+    anything that is no request, and the place stands as it stood. Until
+    1 January 2027 that yes stopped the replay with an error, for every
+    reader."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import sign_envelope
+
+    scene = founded()
+    for signer, who, role in ((BOB_KEY, BOB, "guest"), (CAROL_KEY, CAROL, "steward")):
+        scene.write(signer, HALL, events.make(who))
+        asked = scene.write(signer, HALL, events.ask(who.entity_id()))
+        scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role=role))
+    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=B))
+    remove_bob(scene)
+    before = scene.replay(HALL)
+    assert before.refusals == [] and before.settled
+    bobs, carols = own(scene, BOB_KEY), own(scene, CAROL_KEY)
+    twin = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=BOB_ADDRESS, seq=3, kind=EventKind.CONTROL,
+        refs=(bobs[1].event_hash(),), inline=events.encode(events.ask(B))), BOB_KEY)
+    yes = sign_envelope(Envelope(
+        channel=HALL.channel_id(), author=CAROL_ADDRESS, seq=carols[-1].seq + 1,
+        kind=EventKind.CONTROL, refs=(carols[-1].event_hash(),),
+        inline=events.encode(events.accept(twin.event_hash(), role="guest"))), CAROL_KEY)
+    after = replay(HALL, [*scene.events(HALL), twin, yes])
+    assert {(refusal.event, refusal.reason) for refusal in after.refusals} == {
+        (twin.event_hash(), RULE_5), (yes.event_hash(), NO_REQUEST)}
+    assert after.settled and after.roles == before.roles and after.inside == before.inside
+    assert file([after]).root == file([before]).root
+    # The owner's own tools still work on such a place.
+    scene.author(ALICE_KEY).draft(HALL, events.remove(C, last=carols[-1].seq),
+                                  [*scene.events(HALL), twin, yes])
 
 
 def test_a_fork_that_the_owner_had_read_still_ends_the_log() -> None:

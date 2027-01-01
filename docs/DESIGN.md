@@ -10,7 +10,9 @@ mended, the rules that came of that are proposals too, and §7.12 lists
 what stays open. On 1 January 2027 a review by another reader named two
 more faults. A rule that Peter agreed to mends one (D30). The other
 stays, and §11 puts the questions that the review and Peter's remarks of
-that day raise. Until 24 December 2026 the project was called
+that day raise. The night after, a third reader was set to break that
+rule as built. The order held. Six faults around it are mended, and
+§7.12 lists what stays. Until 24 December 2026 the project was called
 "metaswarm" (D28).
 
 Each section says how firm it is:
@@ -677,6 +679,14 @@ The rules as built:
     dodged, and one guest can get in front of another (§7.12).
   - Every event in the owner's unbroken log orders the place, whether
     the rules take it or refuse it.
+  - What the owner has read must then be in the past of the owner's next
+    event. So an honest event points at the newest event that its author
+    has read of everyone who matters in the place, whether the rules
+    took that event or refused it (§9). An event that was refused then
+    stays refused. Left out of the owner's past, it would be tried again
+    after each later event of the owner's: Bob's move, which lost the
+    ground to Carol, would count on the day Carol moved away, with
+    nobody signing anything.
 
   `tests/test_owners_clock.py` runs Bob's attack. A property test in
   `tests/test_any_order.py` holds the first point on generated
@@ -799,15 +809,19 @@ out. And the removal names a number.
   event of the key with a higher number counts, wherever the merge puts it
   and whatever it points at. A log is one chain with one event for each
   number (§7.5), so the number settles exactly what counts. The owner
-  names the last event of the removed one that stands in an unbroken log
-  as the owner has read it. That is not always the highest number read:
-  an author who expects to be removed can publish a far number and leave
-  those below it unsigned, to fill them in later. What the owner had not
-  read does not count. The number does what the order cannot. It lets the
-  owner refuse events that the owner had read. It says which of two
-  events with one number stands. And it keeps dead what the removed one
-  signed while out, if the owner lets them back: with a far number, all
-  of that would count from the owner's new word on.
+  names the last event of the removed one that the owner has read. Such
+  an event stands in an unbroken log. And the owner's home holds it with
+  all that it points at, or an event of the owner's has it in its past.
+  That is not always the highest number read: an author who expects to
+  be removed can publish a far number and leave those below it unsigned,
+  to fill them in later. Nor is it always the end of the unbroken log:
+  the newest event may point at one that nobody can read (§9). What the
+  owner had not read does not count. The number does what the order
+  cannot. It lets the owner refuse events that the owner had read. It
+  says which of two events with one number stands. And it keeps dead
+  what the removed one signed while out, if the owner lets them back:
+  with a far number, all of that would count from the owner's new word
+  on.
 - **The bar falls on the key,** under every name it acts by, because the
   world sees keys (§5.4).
 - **But only on a key that has signed for the entity.** A founding record
@@ -849,14 +863,20 @@ out. And the removal names a number.
   neither, the fork ends the log as before.
 - **An accepted event that the removal had not read comes after it**
   (§7.5). The owner may name a number higher than the last event that
-  the removal points at. The events in between are accepted by number,
-  find their author with no standing, and do nothing.
+  the removal points at. The events in between are accepted by number.
+  They find their author with no standing and do nothing, for as long
+  as the author is out. If the owner lets the author back in, they count
+  from then on. So the command line never names such a number unasked:
+  it names the last event that the owner has read.
 - **The owner's own key cannot be shut out.**
 
-One cost is known. An author who signs two events with one number is shut
-out of the place from that number on (§7.5). A removed author who did so
-cannot be brought back under that key. A way for the owner to pardon such
-a fork can come with a later version of the rules.
+Two costs are known. An author who signs two events with one number is
+shut out of the place from that number on (§7.5). A removed author who
+did so cannot be brought back under that key. An author who signs an
+event that points at one which does not exist fares no better. Every
+later event of that log has the unreadable event in its past, and the
+place is unsettled whenever one of them counts (§9). A way for the owner
+to pardon such a log can come with a later version of the rules.
 
 ### 7.8 Doors
 
@@ -906,9 +926,11 @@ act from this machine. One command is one signed event, or a view:
 - **Going through a door tries the entry first.** A door gives no consent
   (§7.8), so the command checks that the entry would count before anybody
   leaves. Nobody is left outside both rooms.
-- **A removal names the last event of the one removed that stands in an
-  unbroken log** at this home (§7.7). With `--last N` the owner names an
-  earlier one, and so also takes back what the removed one did after it.
+- **A removal names the last event of the one removed that the owner
+  has read** (§7.7): the last that this home holds with all that it
+  points at, or that an event of the owner's has in its past. With
+  `--last N` the owner names an earlier one, and so also takes back what
+  the removed one did after it.
 - **The keys are plain files.** That is enough for trying the world out,
   and it is said in the help text. Keys held safely, for instance by the
   Freedom browser, come with M4.
@@ -1087,6 +1109,47 @@ These are limits of what is built, not decisions.
     stands, and a new reader starts from there (Q16). For the stranger's
     case there is a smaller one: honest events stop pointing at
     strangers' events (Q17).
+- **What the review of the ordering rule found.** On the night of
+  1 January 2027 a third reader was set to break D30 as built. The order
+  held. On 1,549 generated histories it was the same for every order of
+  arrival, each event of the owner's had its own past in front of it and
+  nothing else, and every reader who lacked part of that past was told
+  that the place is not settled. The faults lay around the rule. Six are
+  mended, each with a test, and the same search found nothing new on
+  1,400 histories afterwards.
+  - *What an honest event pointed at* (§9). Strangers could keep a
+    guest's event out of the owner's past. And an event that the rules
+    had refused was tried again after each later event of the owner's.
+    An honest event now points at the newest event that its author has
+    read of everyone who matters, refused or not.
+  - *The number that a removal names* (§7.7). The command line named the
+    end of the removed one's log. That accepted an event that nobody can
+    read in full, and it counted again when the owner let its author
+    back in. The command line now names the last event that the owner
+    has read.
+  - *Three faults of the first version.* A steward's yes that named an
+    event left out by a removal stopped the replay with an error, for
+    every reader. A guest's chain of events that each point at nothing
+    took time that grew with the square of its length. And an envelope
+    built by hand could carry an event's bytes as text, keep its hash,
+    and stand in for it.
+
+  These stay.
+  - A steward whom nobody removed can undo his own yes in a second way,
+    with no twin. A thing that names his key is removed, and the removal
+    names his newest number. Later he signs for the thing, and the
+    removal falls on his key as far back as that number (§7.7). Q15 asks
+    about both ways.
+  - An event that no event of the owner's has in its past comes after
+    each new event of the owner's, and is judged afresh there. That is
+    so of a stranger's events, and of a guest's for as long as the
+    owner's home cannot read all that they point at. Such an event can
+    count long after it was signed, and two of them can change places
+    when the owner reads one. In the guest's case a reader is told all
+    the while that the place is not settled
+    (`tests/test_owners_clock.py`).
+  - One event that points at nothing spoils its author's log for good
+    (§7.7).
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Replay from the first event, every time.** A reader keeps no state
@@ -1231,8 +1294,14 @@ stranger who points at nothing stirs up no doubt. A guest who points at
 an event that does not exist does: no reader can ever read it, and the
 place would stay unsettled for good. The owner's removal ends that. An
 honest author points at no event whose past is unread, so no event of
-the owner's has read the pointing event. It comes after the removal,
-with all that Bob signed after it, and counts for nothing.
+the owner's has read the pointing event, and the removal names the
+number of the event before it (§7.7). The pointing event is shut out by
+number, with all that Bob signed after it, and stays shut out if Alice
+lets Bob back in. What Bob signs from then on is another matter. Each of
+his events points at the one before, so each has the unreadable event
+in its past, and the place is unsettled again as soon as one counts.
+Alice can remove him once more. Under that key, Bob can sign nothing
+that settles.
 
 The same holds for an event that the rules refused. Alice gives Bob a
 role. A reader who holds her log and not his does not know Bob, and
@@ -1240,19 +1309,36 @@ refuses her word, where a reader of both logs counts it. Her word points
 at Bob's making, so the first reader sees that it lacks an event, and
 says so.
 
-**What an honest event points at.** The author's own event before it;
-the newest events that count and whose whole past the author has read,
-all of those from people who matter in the place and at most thirty-two
-from strangers; for a yes, the request it answers; and the making of the
-entity that it names, if that making's own past is read. It points at
-nothing else that does not count. Otherwise a stranger's events, which
-not every reader holds, would settle where an honest event falls, and
-three thousand of them would swell the next honest event to 200
-kilobytes. Nobody builds on an event whose own past is unread: a yes
-does not count while that is so of its request, nor a role while it is so
-of the entity's making. A stranger can sign a making that points at
-nothing, and the owner's word about that stranger would otherwise be
-unsure for good.
+**What an honest event points at.** Four things.
+
+- The author's own event before it.
+- Of everyone who matters in the place, the newest event whose whole
+  past the author has read, whether the rules took that event or refused
+  it. One that another of these already has in its past is left out.
+- Of the strangers' events, the newest that count and that no other such
+  event points at, as far as room is left. These two kinds share
+  thirty-two pointers, and only those who matter may take more.
+- For a yes, the request it answers; and the making of the entity that
+  it names, if that making's own past is read.
+
+The second kind is how an author says what it has read, and the owner's
+log orders the place by that (§7.5). Until 1 January 2027 an honest
+event pointed only at the newest events that counted and that nothing
+else pointed at. Strangers could then keep a guest's event out of the
+owner's past. One signed an event that pointed at the guest's newest,
+and thirty-three more signed newer events, so that the owner's next
+event had no room for the first one's. Carol's move away then came
+after Alice's yes to the next comer, which found the ground still taken.
+The review of the rule showed this (§7.12).
+
+An honest event points at no stranger's event that does not count.
+Otherwise a stranger's events, which not every reader holds, would
+settle where an honest event falls, and three thousand of them would
+swell the next honest event to 200 kilobytes. Nobody builds on an event
+whose own past is unread: a yes does not count while that is so of its
+request, nor a role while it is so of the entity's making. A stranger
+can sign a making that points at nothing, and the owner's word about
+that stranger would otherwise be unsure for good.
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what
@@ -1315,6 +1401,13 @@ Alice's yes to Carol finds the ground taken
 (`tests/test_owners_clock.py`). A removal has a rule for this already
 (§7.7): of two such events, the one that the removal had read stands.
 
+There is a second way, with no twin (§7.12). A guest's gnome names Bob's
+key, and Alice removes the gnome: her removal names Bob's newest number.
+Bob, a steward, then lets Carol in, and Alice reads that and builds on
+it. Months later Bob signs one event for the gnome. The old removal now
+falls on his key as far back as its number, and his yes to Carol counts
+no more.
+
 - **A. The one that the owner read first stands.** Of two events with one
   author and one number, the one that an earlier event of the owner's log
   has in its past counts, and the other is left out. If one event of the
@@ -1323,7 +1416,9 @@ Alice's yes to Carol finds the ground taken
   in its place and in its author's log. No new kind of event. The
   removal's rule becomes a case of it. Against: a fork then costs its
   author nothing, where today it costs the rest of the log. And it is one
-  more rule that reads the owner's log.
+  more rule that reads the owner's log. For the second way the like rule
+  would be: a removal that falls on a key only later does not reach back
+  past what the owner's events since have read and counted.
 - **B. As now.** A fork ends the log, and the owner's answer is to remove
   its author and name the event to keep. For: nothing to build. Against:
   until the owner sees the fork and removes, it has undone what others
@@ -1334,8 +1429,10 @@ Alice's yes to Carol finds the ground taken
   lapsed logs. Against: between two checkpoints the hole stays, and Q16
   is the larger step.
 
-Recommendation: A. It closes the last way that Claude knows in which a
-guest can change what the owner had read, and the removal already works
+Recommendation: A, for both ways. They are the two ways that Claude
+knows in which somebody can change what had counted in the past of an
+event of the owner's. The review of the rule searched generated
+histories for a third and found none (§7.12). The removal already works
 so.
 
 #### Q16. Should the owner sign checkpoints that a new reader starts from?

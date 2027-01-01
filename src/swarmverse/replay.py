@@ -115,9 +115,11 @@ class State:
     somebody else's: a removal falls on a key only for a proven entity.
 
     `whole` holds the hashes of the events whose whole past is among the
-    events read. `heads` lists the newest events that a writer who has read
-    all this points at: each counts, is whole, and is pointed at by no
-    other such event. Each comes with its author."""
+    events read. `heads` lists the newest events that count: each is whole,
+    and is pointed at by no other such event. Each comes with its author.
+    `unbroken` holds the hashes of the events that stand in their author's
+    unbroken log. What a writer who has read all this points at is worked
+    out from these: see `newest_read`."""
 
     place: PlaceFounding
     founded: bool = False
@@ -139,6 +141,7 @@ class State:
     proven: set[str] = field(default_factory=set)
     whole: set[str] = field(default_factory=set)
     heads: list[tuple[str, str]] = field(default_factory=list)
+    unbroken: set[str] = field(default_factory=set)
     refusals: list[Refusal] = field(default_factory=list)
     counted: list[str] = field(default_factory=list)
 
@@ -305,6 +308,7 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     if late:
         unbroken, stopped = _unbroken([env for env in ordered if env.event_hash() not in late])
     state.gaps = {author: seq for author, (seq, why) in stopped.items() if why == MISSING}
+    state.unbroken = set(unbroken)
     # A record names a key; only the key's own signature shows that its
     # holder agreed. It agrees by signing for the entity as its own: its
     # making, a request, a move or a door. Not a leaving, which gains
@@ -372,17 +376,21 @@ def replay(place: PlaceFounding, events: Iterable[Envelope],
     # read it. So what is missing matters only behind the events of those
     # who matter here, or did when the event fell: who made or own the
     # place, hold a role or have something inside.
+    behind: dict[str, list[str]] = {}
     for env, stood in blurry:
-        if not stood and not state.standing(env.author):
-            continue
-        todo, passed = [env.event_hash()], {env.event_hash()}
+        if stood or state.standing(env.author):
+            behind.setdefault(env.author, []).append(env.event_hash())
+    # One walk for each author, from all of that author's events at once:
+    # a walk for each event would pass a long chain once for every link.
+    for author, starts in behind.items():
+        todo, passed = list(starts), set(starts)
         while todo:
             for ref in refs[todo.pop()]:
                 if ref in passed:
                     continue
                 passed.add(ref)
                 if ref not in refs:
-                    state.missing.setdefault(ref, set()).add(env.author)
+                    state.missing.setdefault(ref, set()).add(author)
                 elif ref not in whole:
                     todo.append(ref)
     for request in state.unmet:
@@ -438,10 +446,17 @@ def in_order(events: Iterable[Envelope],
 def _belongs(env: Envelope, channel: str) -> bool:
     """Is `env` a signed event of this channel at all? It may come from a
     stranger, and it may be anything: whatever its fields hold, the answer
-    is yes or no, and never an error."""
+    is yes or no, and never an error.
+
+    What the event says travels as bytes. ucomm hashes and signs bytes as
+    their hex text, so an envelope that carries that text in their place
+    has the hash and the signature of the real event, and says nothing
+    that the rules can read. No stored log can hold one. Built by hand, it
+    must not stand in for the real event."""
     return (
         env.channel == channel
         and env.kind is EventKind.CONTROL
+        and isinstance(env.inline, bytes)
         and isinstance(env.author, str)
         and isinstance(env.seq, int) and not isinstance(env.seq, bool)
         and 1 <= env.seq <= MAX_SEQ
@@ -613,21 +628,122 @@ def _not_read(request: str, authors: dict[str, str], unbroken: set[str],
     author = authors.get(request)
     if author is None:
         return True
-    return request not in unbroken and stopped[author][1] == MISSING
+    # A log that did not stop has no entry: its event can still be outside
+    # the unbroken log, as a twin that the owner's removal left out.
+    return request not in unbroken and stopped.get(author, (0, ""))[1] == MISSING
 
 
-def last_of(events: Iterable[Envelope], key: str) -> int:
-    """The number of the last event of `key` among `events` that stands in
-    its unbroken log, or 0 if there is none. `events` are those of one
-    place. An owner who removes the holder of `key` passes what it has read
-    of the place, and names this number in the removal.
+def last_of(events: Iterable[Envelope], key: str, owner: str | None = None) -> int:
+    """The number of the last event of `key` that the owner has read, or 0
+    if there is none. `events` are what the owner's home holds of one
+    place, and `owner` is the address that signs for the owner. An owner
+    who removes the holder of `key` names this number in the removal.
+
+    The event stands in the key's unbroken log. And either its whole past
+    is among `events`, or an event that `owner` signed has it in its past:
+    the owner had read it then, whatever the home has lost since.
 
     It is not the highest number read. An author who expects to be removed
     can publish a far number and leave those below it unsigned. A removal
-    that named the far number would accept whatever fills the hole later."""
-    mine = [env for env in events if env.author == key and _belongs(env, env.channel)]
-    unbroken, _ = _unbroken(mine)
-    return max((env.seq for env in mine if env.event_hash() in unbroken), default=0)
+    that named the far number would accept whatever fills the hole later.
+
+    Nor is it the last event of the unbroken log, if that one points at an
+    event that was not read. No honest event has such an event in its
+    past, so it comes after the removal. A removal that accepted its
+    number would shut it out only while its author was out: it would count
+    on the day the owner let the author back in."""
+    held: dict[str, Envelope] = {}
+    for env in events:
+        if _belongs(env, env.channel):
+            held.setdefault(env.event_hash(), env)
+    unbroken, _ = _unbroken([env for env in held.values() if env.author == key])
+    read: set[str] = set()
+    for env in in_order(held.values()):
+        if all(ref in read for ref in env.refs):
+            read.add(env.event_hash())
+    todo = [event for event, env in held.items() if env.author == owner]
+    while todo:
+        for ref in held[todo.pop()].refs:
+            if ref in held and ref not in read:
+                read.add(ref)
+                todo.append(ref)
+    return max((env.seq for event, env in held.items()
+                if env.author == key and event in unbroken and event in read), default=0)
+
+
+def newest_read(state: State, events: Iterable[Envelope], but: str | None = None) -> list[str]:
+    """What a writer who has read `events` points at, among the events of
+    those who matter in the place: for each of them, the newest event of
+    its unbroken log whose whole past is among `events`. `state` is the
+    replay of `events`. The writer's own address, `but`, is left out: its
+    log is a chain already.
+
+    The owner's log is the place's clock, and what an event of the owner's
+    has in its past is what the owner had read (see `_after_the_owner`).
+    So the writer points at these events themselves, and not only at those
+    that nothing else points at. A stranger can sign an event that points
+    at a guest's newest one, and bury it under more than a writer would
+    point at: the guest's event would then come after the owner's next,
+    though the owner had read it.
+
+    The event may be one that the rules refused. Once an event of the
+    owner's has it in its past, it stays refused; left alone, it would be
+    tried again after every later event of the owner's.
+
+    An event that another of these has in its past already is left out, so
+    that an event does not carry one pointer for everybody in the place.
+    So is one that the writer's own newest event has in its past: the
+    writer points at that event anyway."""
+    taken = set(state.order)
+    by_hash: dict[str, Envelope] = {}
+    for env in events:
+        event = _hash(env)
+        if event is not None and event in taken:
+            by_hash.setdefault(event, env)
+    matters: dict[str, bool] = {}
+    newest: dict[str, Envelope] = {}
+    for event, env in by_hash.items():
+        if env.author == but or event not in state.unbroken or event not in state.whole:
+            continue
+        if env.author not in matters:
+            matters[env.author] = state.standing(env.author)
+        if matters[env.author] and (env.author not in newest
+                                    or env.seq > newest[env.author].seq):
+            newest[env.author] = env
+    place = {event: index for index, event in enumerate(state.order)}
+    chosen: list[str] = []
+    covered: set[str] = set()
+
+    def cover(event: str) -> None:
+        todo = [event]
+        while todo:
+            for ref in by_hash[todo.pop()].refs:
+                if ref in by_hash and ref not in covered:
+                    covered.add(ref)
+                    todo.append(ref)
+
+    own = [env for env in by_hash.values() if env.author == but]
+    last = max((env.seq for env in own), default=0)
+    for env in own:
+        if env.seq == last:
+            cover(env.event_hash())
+    # The order puts an event after all it points at, so going from the
+    # newest back, whatever has an event in its past is met before it.
+    for env in sorted(newest.values(), key=lambda env: place[env.event_hash()], reverse=True):
+        event = env.event_hash()
+        if event not in covered:
+            chosen.append(event)
+            cover(event)
+    return chosen
+
+
+def _hash(env: Envelope) -> str | None:
+    """The hash of `env`, or None for an envelope that has no bytes to hash."""
+    try:
+        digest: str = env.event_hash()
+    except (ValueError, TypeError, RecursionError, OverflowError):
+        return None
+    return digest
 
 
 _OWN_WORD = (ev.MAKE, ev.ASK, ev.MOVE, ev.LINK)

@@ -35,6 +35,7 @@ from swarmverse.replay import (
     MISSING,
     NO_REQUEST,
     PAST_UNREAD,
+    last_of,
     replay,
 )
 
@@ -378,39 +379,111 @@ def test_nobody_builds_on_a_making_whose_past_was_not_read() -> None:
     assert not state.settled
 
 
-def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> None:
-    """Bob, a guest, signs a move that points at an event which does not
-    exist. No reader can ever read it, so the hall would stay unsettled
-    for good. Alice's removal takes the move back, and the hall is
-    settled again. A removal that names the event before the move shuts
-    it out by number. One that accepts Bob's events up to the newest
-    still leaves it behind: Alice has not read the move, since nobody
-    points at an event whose past they have not read, so it comes after
-    her removal and finds Bob out (section 7.5)."""
-    kettle = KETTLE.entity_id()
+GHOST = "ab" * 32
+
+
+def a_move_that_points_at_nothing():  # type: ignore[no-untyped-def]
+    """Alice's hall, with Bob as a guest and his kettle. Bob has signed, as
+    his fourth event, a move of the kettle that points at an event which
+    does not exist. Returns the scene and the move."""
     scene = founded()
     scene.write(BOB_KEY, HALL, events.make(BOB))
     asked = scene.write(BOB_KEY, HALL, events.ask(BOB.entity_id()))
     scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
     made = scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
-    ghost = "ab" * 32
     move = sign_envelope(Envelope(
         channel=HALL.channel_id(), author=BOB_ADDRESS, seq=4, kind=EventKind.CONTROL,
-        refs=tuple(sorted((made.event_hash(), ghost))),
-        inline=events.encode(events.move(kettle, at=SPOT))), BOB_KEY)
-    read = [*scene.events(HALL), move]
-    state = replay(HALL, read)
-    assert not state.settled and state.missing == {ghost: {BOB_ADDRESS}}
-    assert kettle in state.inside and state.in_doubt(kettle)
-    alice = scene.author(ALICE_KEY)
-    for last, reason in ((3, "signed after the owner's removal"),
-                         (4, "the author has been removed from the place")):
-        removal = alice.draft(HALL, events.remove(B, last=last), read)
-        assert move.event_hash() not in removal.refs
-        cut = replay(HALL, [*read, removal])
-        assert cut.settled and cut.missing == {} and kettle not in cut.inside
-        assert [(refusal.event, refusal.reason) for refusal in cut.refusals] == [
-            (move.event_hash(), reason)]
+        refs=tuple(sorted((made.event_hash(), GHOST))),
+        inline=events.encode(events.move(KETTLE_ID, at=SPOT))), BOB_KEY)
+    scene.written.append(scene.author(BOB_KEY).keep(move))
+    state = scene.replay(HALL)
+    assert not state.settled and state.missing == {GHOST: {BOB_ADDRESS}}
+    assert KETTLE_ID in state.inside and state.in_doubt(KETTLE_ID)
+    return scene, move
+
+
+def refused(state) -> list[tuple[int, str]]:  # type: ignore[no-untyped-def]
+    return [(refusal.seq, refusal.reason) for refusal in state.refusals]
+
+
+def test_an_event_that_points_at_nothing_is_cut_off_by_the_owners_removal() -> None:
+    """Bob, a guest, signs a move that points at an event which does not
+    exist. No reader can ever read it, so the hall would stay unsettled
+    for good. Alice's removal takes the move back, and the hall is
+    settled again. Unless she says otherwise, her removal names the event
+    before the move: the newest of Bob's that she has read with all that
+    it points at. That shuts the move out by number, and it stays shut
+    out when she lets Bob back in."""
+    scene, move = a_move_that_points_at_nothing()
+    assert last_of(scene.events(HALL), BOB_ADDRESS) == 3
+    removal = scene.write(ALICE_KEY, HALL, events.remove(B, last=3))
+    assert move.event_hash() not in removal.refs
+    for _ in range(2):                           # removed, and let back in
+        cut = scene.replay(HALL)
+        assert cut.settled and cut.missing == {} and KETTLE_ID not in cut.inside
+        assert refused(cut) == [(4, "signed after the owner's removal")]
+        scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+
+
+def test_a_removal_that_accepts_an_unread_event_cuts_it_off_only_while_he_is_out() -> None:
+    """Alice names by hand the number of the move itself. Her removal still
+    leaves the move behind: she has not read it, since nobody points at an
+    event whose past they have not read, so it comes after her removal and
+    finds Bob out (section 7.5). But its number is accepted. When she lets
+    Bob back in, it counts, and the hall is unsettled as before."""
+    scene, move = a_move_that_points_at_nothing()
+    removal = scene.write(ALICE_KEY, HALL, events.remove(B, last=4))
+    assert move.event_hash() not in removal.refs
+    cut = scene.replay(HALL)
+    assert cut.settled and cut.missing == {} and KETTLE_ID not in cut.inside
+    assert refused(cut) == [(4, "the author has been removed from the place")]
+    scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    back = scene.replay(HALL)
+    assert not back.settled and back.missing == {GHOST: {BOB_ADDRESS}}
+    assert KETTLE_ID in back.inside and back.refusals == []
+
+
+def test_a_long_chain_of_events_that_point_at_nothing_names_each_of_them() -> None:
+    """Bob signs three hundred moves, each pointing at the one before and
+    at another event that does not exist. The state names every one of
+    those as missing behind Bob's events. The replay walks back from all
+    of Bob's events at once: a walk from each would pass the chain once
+    for every link, and eight thousand such events took half a minute."""
+    scene, move = a_move_that_points_at_nothing()
+    ghosts, previous = {GHOST}, move
+    for n in range(300):
+        ghost = f"{n:064x}"
+        previous = sign_envelope(Envelope(
+            channel=HALL.channel_id(), author=BOB_ADDRESS, seq=previous.seq + 1,
+            kind=EventKind.CONTROL, refs=tuple(sorted((previous.event_hash(), ghost))),
+            inline=events.encode(events.move(KETTLE_ID, at=SPOT))), BOB_KEY)
+        scene.written.append(previous)
+        ghosts.add(ghost)
+    state = scene.replay(HALL)
+    assert not state.settled and state.missing == {ghost: {BOB_ADDRESS} for ghost in ghosts}
+
+
+def test_one_event_that_points_at_nothing_spoils_its_authors_log_for_good() -> None:
+    """What the removal cannot mend. Alice removes Bob and lets him back
+    in. The old move stays shut out. But Bob's next event must point at
+    his event before it, which is that move, so it has the unreadable
+    event in its past, and the hall is unsettled again. Alice can remove
+    him once more. Under this key Bob can sign nothing that settles."""
+    scene, _ = a_move_that_points_at_nothing()
+    assert last_of(scene.events(HALL), BOB_ADDRESS, ALICE_ADDRESS) == 3
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=3))
+    scene.write(ALICE_KEY, HALL, events.give(B, "guest"))
+    assert scene.replay(HALL).settled
+    again = scene.write(BOB_KEY, HALL, events.move(KETTLE_ID, at=SPOT))
+    state = scene.replay(HALL)
+    assert again.event_hash() in state.counted and KETTLE_ID in state.inside
+    assert not state.settled and state.missing == {GHOST: {BOB_ADDRESS}}
+    assert last_of(scene.events(HALL), BOB_ADDRESS, ALICE_ADDRESS) == 3
+    scene.write(ALICE_KEY, HALL, events.remove(B, last=3))
+    state = scene.replay(HALL)
+    assert state.settled and KETTLE_ID not in state.inside
+    assert refused(state) == [(4, "signed after the owner's removal"),
+                              (5, "signed after the owner's removal")]
 
 
 def test_a_word_about_one_whose_making_was_not_read_leaves_the_reader_unsettled() -> None:

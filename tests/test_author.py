@@ -3,7 +3,7 @@
 import dataclasses
 
 import pytest
-from cast import ALICE, ALICE_KEY, BENCH, BOB, BOB_KEY, HALL
+from cast import ALICE, ALICE_KEY, BENCH, BOB, BOB_KEY, HALL, KETTLE, founded, key, person
 from recordstore import MemoryBytesStore, RecordStore
 from ucomm.envelope import EventKind
 from ucomm.signing import verify_envelope
@@ -51,9 +51,10 @@ def test_an_event_points_at_the_newest_it_has_seen() -> None:
     assert a3.refs == tuple(sorted(a3.refs))
 
 
-def test_an_event_points_at_nothing_that_does_not_count() -> None:
+def test_an_event_points_at_no_strangers_event_that_does_not_count() -> None:
     """Bob asks to enter a hall that nobody founded. His request does not
-    count, so Alice's next event points past it, at his making."""
+    count, and he does not matter there, so Alice's next event points past
+    it, at his making."""
     alice, bob = Author(ALICE_KEY), Author(BOB_KEY)
     a1 = alice.write(HALL, events.make(ALICE))
     b1 = bob.write(HALL, events.make(BOB), seen=[a1])
@@ -72,6 +73,67 @@ def test_an_event_points_at_nothing_whose_past_it_has_not_read() -> None:
     b2 = bob.write(HALL, events.ask(BOB.entity_id()), seen=[a1, a2])
     a3 = alice.write(HALL, events.make(BENCH, owner=ALICE.entity_id()), seen=[a1, a2, b2])
     assert a3.refs == (a2.event_hash(),)
+
+
+def a_guest():  # type: ignore[no-untyped-def]
+    """Alice's hall, with Bob let in as a guest."""
+    scene = founded()
+    scene.write(BOB_KEY, HALL, events.make(BOB))
+    asked = scene.write(BOB_KEY, HALL, events.ask(BOB.entity_id()))
+    scene.write(ALICE_KEY, HALL, events.accept(asked.event_hash(), role="guest"))
+    return scene
+
+
+def test_an_event_points_at_a_refused_event_of_one_who_matters() -> None:
+    """Bob, a guest, moves the bench, which is Alice's. That is refused.
+    Alice's next event points at it all the same: she has read it, and
+    once it is in the past of an event of hers it stays refused (section
+    7.5)."""
+    scene = a_guest()
+    scene.write(ALICE_KEY, HALL, events.make(BENCH, owner=ALICE.entity_id()))
+    moved = scene.write(BOB_KEY, HALL, events.move(BENCH.entity_id(), at={"east": "1m..2m"}))
+    state = scene.replay(HALL)
+    assert [refusal.event for refusal in state.refusals] == [moved.event_hash()]
+    assert moved.event_hash() not in dict(state.heads)
+    lamp = scene.write(ALICE_KEY, HALL, events.make(KETTLE.__class__(
+        maker=ALICE.maker, name="lamp"), owner=ALICE.entity_id()))
+    assert moved.event_hash() in lamp.refs
+
+
+def test_a_strangers_event_cannot_hide_the_newest_of_one_who_matters() -> None:
+    """A stranger signs an event that points at Bob's newest one, so that
+    nothing else needs to point at it, and thirty-three more strangers
+    sign newer events, so that Alice's next event has no room for the
+    first stranger's. Alice's event points at Bob's all the same: he
+    matters in the hall, and she has read it."""
+    from ucomm.envelope import Envelope, EventKind
+    from ucomm.signing import address_of, sign_envelope
+
+    from swarmverse.author import MAX_REFS
+
+    scene = a_guest()
+    scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
+    newest = scene.write(BOB_KEY, HALL, events.move(KETTLE.entity_id(), at={"east": "1m..2m"}))
+
+    def stranger(n: int, refs: tuple[str, ...]) -> list[Envelope]:
+        signer = key(f"{0xa0 + n:02x}")
+        address = address_of(signer)
+        made = sign_envelope(Envelope(
+            channel=HALL.channel_id(), author=address, seq=1, kind=EventKind.CONTROL, refs=refs,
+            inline=events.encode(events.make(person(f"s{n}", address)))), signer)
+        return [made]
+
+    cover = stranger(0, (newest.event_hash(),))
+    scene.written += cover
+    covered = scene.replay(HALL)
+    assert newest.event_hash() not in dict(covered.heads)    # the stranger's stands in front
+    for n in range(1, MAX_REFS + 2):
+        scene.written += stranger(n, (cover[0].event_hash(),))
+    lamp = scene.write(ALICE_KEY, HALL, events.make(KETTLE.__class__(
+        maker=ALICE.maker, name="lamp"), owner=ALICE.entity_id()))
+    assert cover[0].event_hash() not in lamp.refs
+    assert newest.event_hash() in lamp.refs
+    assert len(lamp.refs) == 1 + MAX_REFS    # her own last, Bob's, and strangers for the rest
 
 
 def test_strangers_cannot_swell_an_honest_event() -> None:
