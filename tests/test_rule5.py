@@ -20,6 +20,9 @@ from cast import (
     CAROL_KEY,
     HALL,
     KETTLE,
+    MALLORY,
+    MALLORY_ADDRESS,
+    MALLORY_KEY,
     founded,
 )
 from ucomm.log import merge_causal
@@ -368,6 +371,32 @@ def test_last_of_stops_before_an_event_whose_past_was_not_read() -> None:
     assert last_of(without, BOB_ADDRESS) == 0
     assert last_of(without, BOB_ADDRESS, ALICE_ADDRESS) == 2
     assert last_of(read, BOB_ADDRESS) == last_of(read, BOB_ADDRESS, ALICE_ADDRESS) == 4
+
+
+def test_a_removal_comes_after_the_last_event_that_it_names() -> None:
+    """Mallory is a stranger who has asked to come in. She signs a yes for
+    Carol, which she may not give. Alice, who has read it, removes Mallory
+    and names that event as the last she accepts. Her removal points at
+    it, though a stranger signed it and it does not count. So the yes
+    stays refused when Alice later makes Mallory a steward. Without the
+    pointer it would have come after that word, and let Carol in."""
+    M = MALLORY.entity_id()
+    scene = founded()
+    scene.write(CAROL_KEY, HALL, events.make(CAROL))
+    carol_asks = scene.write(CAROL_KEY, HALL, events.ask(C))
+    scene.write(MALLORY_KEY, HALL, events.make(MALLORY))
+    scene.write(MALLORY_KEY, HALL, events.ask(M))
+    yes = scene.write(MALLORY_KEY, HALL, events.accept(carol_asks.event_hash(), role="guest"))
+    before = scene.replay(HALL)
+    assert not before.standing(MALLORY_ADDRESS) and yes.event_hash() not in before.counted
+    last = last_of(scene.events(HALL), MALLORY_ADDRESS, ALICE_ADDRESS)
+    removal = scene.write(ALICE_KEY, HALL, events.remove(M, last=last))
+    assert last == yes.seq == 3 and yes.event_hash() in removal.refs
+    scene.write(ALICE_KEY, HALL, events.give(M, "steward"))
+    state = scene.replay(HALL)
+    assert state.settled and C not in state.inside and C not in state.roles
+    assert yes.event_hash() not in state.counted
+    assert state.bars == {MALLORY_ADDRESS: [(3, None)]}
 
 
 def test_the_owner_can_take_back_a_removal_that_came_before_the_removed_showed_up() -> None:

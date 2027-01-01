@@ -671,12 +671,14 @@ def last_of(events: Iterable[Envelope], key: str, owner: str | None = None) -> i
                 if env.author == key and event in unbroken and event in read), default=0)
 
 
-def newest_read(state: State, events: Iterable[Envelope], but: str | None = None) -> list[str]:
+def newest_read(state: State, events: Iterable[Envelope], but: str | None = None,
+                also: Iterable[str] = ()) -> list[str]:
     """What a writer who has read `events` points at, among the events of
     those who matter in the place: for each of them, the newest event of
     its unbroken log whose whole past is among `events`. `state` is the
     replay of `events`. The writer's own address, `but`, is left out: its
-    log is a chain already.
+    log is a chain already. The keys in `also` are treated like those who
+    matter: a removal names the key that it removes.
 
     The owner's log is the place's clock, and what an event of the owner's
     has in its past is what the owner had read (see `_after_the_owner`).
@@ -700,7 +702,7 @@ def newest_read(state: State, events: Iterable[Envelope], but: str | None = None
         event = _hash(env)
         if event is not None and event in taken:
             by_hash.setdefault(event, env)
-    matters: dict[str, bool] = {}
+    matters: dict[str, bool] = dict.fromkeys(also, True)
     newest: dict[str, Envelope] = {}
     for event, env in by_hash.items():
         if env.author == but or event not in state.unbroken or event not in state.whole:

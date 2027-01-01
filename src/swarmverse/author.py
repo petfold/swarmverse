@@ -15,7 +15,7 @@ from ucomm.envelope import Envelope, EventKind
 from ucomm.signing import address_of, sign_envelope
 from ucomm.store import RecordStoreAuthorLog
 
-from .events import ACCEPT, Op, encode
+from .events import ACCEPT, REMOVE, Op, encode
 from .place import PlaceFounding
 from .replay import newest_read, replay
 
@@ -58,6 +58,11 @@ class Author:
         an honest event falls in the order, and could swell it without
         limit.
 
+        A removal of one who acts points at the newest such event of the
+        key that it removes as well, though that key may be a stranger's:
+        the number that the removal names is then never above what the
+        removal has in its past.
+
         It points at no event whose past is not all in `seen`, not even at
         the request that it says yes to. Such a yes does not count, and
         the author's log stays one whose whole past can be read."""
@@ -71,12 +76,20 @@ class Author:
         refs = {env.event_hash() for env in mine[-1:]}
         others = [env for env in seen if env.channel == place.channel_id()]
         state = replay(place, [*others, *mine])
+        named = op.get("entity")
+        # A removal names the last event of a key that its author accepts,
+        # so it comes after all that the author has read of that key, though
+        # the key may not matter in the place.
+        removed: set[str] = set()
+        if op.get("op") == REMOVE and isinstance(named, str) and named in state.known:
+            removed = {key for key in [state.known[named].founding.key] if key is not None}
         # What the author has read of everyone who matters in the place,
         # and the newest of the strangers' as far as there is room:
         # strangers are many and cheap.
-        chosen = newest_read(state, [*others, *mine], but=self.address)
+        chosen = newest_read(state, [*others, *mine], but=self.address, also=removed)
         strangers = [event for event, author in state.heads
-                     if author != self.address and not state.standing(author)]
+                     if author != self.address and author not in removed
+                     and not state.standing(author)]
         chosen += strangers[len(strangers) - max(0, MAX_REFS - len(chosen)):]
         ask = op.get("ask")
         if op.get("op") == ACCEPT and isinstance(ask, str) and ask in state.whole:
@@ -84,7 +97,6 @@ class Author:
             # was not read: the yes would carry an unread event into its
             # author's log, and no later event of that log would be sure.
             chosen.append(ask)
-        named = op.get("entity")
         if isinstance(named, str) and state.made.get(named) in state.whole:
             # A word about an entity comes after its making. Not if the
             # making's own past was not read: the word would be unsure too.
