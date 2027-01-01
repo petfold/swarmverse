@@ -28,8 +28,9 @@ Last updated 1 January 2027.
       an H3 cell to a rectangle are built in memory. The first Earth is
       Peter's to found.
 - [ ] **M4: in the browser.** A page and a world file for porthole can be
-      written, and porthole's loader reads the file. Nothing is on Swarm,
-      tried in the Freedom browser, or shown by porthole.
+      written, and porthole has drawn the file in a desktop browser.
+      Nothing is on Swarm, tried in the Freedom browser, or tried on a
+      phone.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
 
@@ -213,6 +214,12 @@ reached (Q20).
       out of reach on Swarm comes with the two boxes above.
 - [ ] A second party uploads a log again under a batch of its own, and the
       log returns at the same addresses (D17).
+- [x] Two homes on one machine reach the same root for the same place.
+      Each holds one person's key, and they hand each other only the
+      place's founding record and their own logs, as folders (§7.9).
+      Built on 1 January 2027. A home shows what others made by its
+      maker's name and digits of its id, and can give it a name of its
+      own.
 - [ ] Two machines reach the same root for the same place.
 - [ ] A place shows when its rent has lapsed (§12).
 - [ ] Hints over BPS, through ucomm's path for hints (D20). This needs a
@@ -235,7 +242,11 @@ The steps follow D27.
 - [ ] worldwatch writes observations as signed, dated claims filed under
       rectangles, with the consent of the Earth's owner (§8, D19).
 - [ ] A reader chooses which worlds to look at, and worlds of unknown
-      owners stay off until the reader turns them on (§12).
+      owners stay off until the reader turns them on (§12). This waits
+      for a way to come across a world unasked. Today a home learns of a
+      place only by founding it or by going to a door that leads there,
+      and each is the reader's own choice. Since 1 January 2027 a home
+      can tell whom it knows: those it has given a name (§7.9).
 - [ ] A first description of a real thing, vouched for by the thing's
       keeper (§8).
 - [ ] A first twin, with its source and rhythm named, and "overdue" shown
@@ -249,5 +260,8 @@ The steps follow D27.
 - [ ] A page of the world in the Freedom browser.
 - [x] A place measured in metres written as porthole's `world.json`:
       `swarmverse porthole` (§7.11). porthole's loader reads the file in
-      node. It has not been shown by porthole in a browser.
-- [ ] porthole as the 3D view of a place that has a local frame.
+      node, and on 1 January 2027 porthole drew it in a headless desktop
+      browser.
+- [ ] porthole as the 3D view of a place that has a local frame. Still
+      to do: try it on a phone, and put the file where porthole can
+      fetch it.

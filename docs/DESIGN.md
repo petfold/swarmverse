@@ -942,6 +942,43 @@ where the doors lead, who waits to be let in and who has been removed.
 When the place is not settled (§9), it says so, and names what was not
 read and whose event pointed at it.
 
+**A home reads what was written elsewhere.** Proposed; built on 1 January
+2027 (`tests/test_two_homes.py`). Until then every test kept all the keys
+in one home. Two homes that each hold one person's key, and hand each
+other nothing but a place's founding record and their own logs, reach the
+same root. Each acts in the place with its own key, and a home that lacks
+a log says so (D17). The replay needed no change. What was missing was
+names:
+
+- **A log travels as a folder.** Until the logs are on Swarm, reading
+  another author's log means copying its folder from that author's home.
+  Nobody hands on a log that is not their own, as on Swarm only the
+  holder of a key writes its feed. So no copy is older than its author's.
+- **What others made goes by its maker's name and digits.** A home has
+  names for what was made in it. An entity that was made elsewhere is
+  shown as the name its maker gave it, a tilde and the first eight digits
+  of its id: `bob~5243eae7`. A command takes that spelling wherever it
+  takes a name, and fewer digits will do if they fit one entity only. The
+  name is the maker's word, and anybody may choose the same one. The
+  digits tell two entities apart, and a view shows more of them when
+  eight would not.
+- **The reader gives a name of the home's own.** `swarmverse name
+  bob~5243eae7 bob` keeps the entity's founding record in the home under
+  that name. The name is the home's alone and changes nothing in the
+  place. A name of the home's own always comes first, so a stranger who
+  calls herself alice cannot pass for the alice that the reader has
+  named: hers keeps its digits.
+- **A founding record alone does not say whose key signed.** Its maker
+  may have named somebody else's key. A view puts a name to a key if
+  the home holds that key, and else only from an entity whose key has
+  itself signed for it in the place (§7.7). A name that the reader gave
+  the entity does not change that.
+- **An agent gives no names.** Who is who in a home is its reader's
+  judgement, so `name` is not among the commands of §7.10.
+
+Left as it was: a place that the home learns of through a door takes its
+own name there if that name is free (§7.8).
+
 ### 7.10 Agents
 
 **Proposed.** Built on 25 December 2026 (`src/swarmverse/agents.py`). D18
@@ -969,11 +1006,12 @@ not written, and the answer says why. Each answer gives the root
 afterwards.
 
 An agent cannot make keys through the server, write files outside the
-world, or sign as anybody else. At a person's keyboard a command also
-signs with other keys in the home when it has to make an entity known
-(§7.9); for an agent it signs with the agent's key alone. The server
-speaks to one program over standard input and output and opens no port,
-so the agent is whoever the key's holder started it for.
+world, give names in the home (§7.9), or sign as anybody else. At a
+person's keyboard a command also signs with other keys in the home when
+it has to make an entity known (§7.9); for an agent it signs with the
+agent's key alone. The server speaks to one program over standard input
+and output and opens no port, so the agent is whoever the key's holder
+started it for.
 
 ### 7.11 A page
 
@@ -1002,7 +1040,14 @@ a metre thick, since the state does not say how tall it is. The visitor
 starts south of everything and looks north. The shape was read from
 porthole's loader. That loader, `loadWorld` in porthole's
 `src/world/manifest.ts` at commit `2036525`, reads such a file when it is
-run in node. The file has not yet been shown by porthole in a browser.
+run in node. On 1 January 2027 porthole itself, at commit `19dab42` and
+served from a copy on the same machine, loaded the hall's file in a
+headless Chromium through its `world` parameter and drew the boxes, with
+no error in its console. That browser has no motion sensors, so porthole
+fell back to dragging, and it starts there by looking above the horizon:
+the two boxes that have a height stood in view, and the ground with the
+footprints was a strip at the lower edge. The world has not been tried
+on a phone, which is what porthole is for.
 
 ### 7.12 What the first version leaves out
 

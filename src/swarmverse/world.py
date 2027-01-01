@@ -8,7 +8,14 @@ home knows by name.
 
 The home also holds the keys of those who act from this machine, as plain
 files. That is enough for trying the world out. It is not a safe place for
-a key that guards anything of value."""
+a key that guards anything of value.
+
+A home can read a place that was written elsewhere: it needs the place's
+founding record (`learn`) and the logs, which until they live on Swarm are
+copied into the home's `logs` folder. The entities that others made have no
+name in this home. They go by the name their maker gave them, a tilde and
+the first digits of their id, as in `bob~5243eae7`, until the home gives
+them a name of its own (`name_as`)."""
 
 from __future__ import annotations
 
@@ -26,11 +33,18 @@ from ucomm.store import RecordStoreAuthorLog
 
 from . import events as ev
 from .author import Author
-from .entity import VERBS, Founding, FoundingError
+from .entity import VERBS, Founding, FoundingError, is_id, is_name
 from .events import Op
 from .filing import Filed, file
 from .place import LOCAL, PlaceError, PlaceFounding
-from .replay import NO_REQUEST, PAST_UNREAD, State, last_of, replay
+from .replay import NO_REQUEST, PAST_UNREAD, Entity, State, last_of, replay
+
+# What stands between the name and the digits of an entity made elsewhere.
+# No name that a home or a maker gives can hold it.
+TILDE = "~"
+# How many digits of the id `name_of` shows, and how many more at a time
+# when two entities would otherwise be spelt alike.
+DIGITS = 8
 
 
 class WorldError(Exception):
@@ -52,15 +66,23 @@ class World:
         self.home = Path(home)
         self.only = only
         self._stores: dict[str, RecordStore] = {}
+        # The founding records that the places read so far carry, by id.
+        self._records: dict[str, Founding] = {}
 
     # --- names --------------------------------------------------------------
 
     def entity(self, name: str) -> Founding:
-        """The founding record of the entity that the home knows as `name`."""
+        """The founding record of the entity that the home knows as `name`.
+        An entity made elsewhere, which the home has no name for, goes by
+        the spelling that `name_of` gives it, such as `bob~5243eae7`."""
+        if TILDE in name:
+            return self._met(name)[1].founding
         return Founding.from_json(self._load("entities", name)["founding"])
 
     def owner(self, name: str) -> str | None:
         """The id of the owner that `name` was made with, or None."""
+        if TILDE in name:
+            return self._met(name)[1].owner
         owner: str | None = self._load("entities", name)["owner"]
         return owner
 
@@ -76,12 +98,48 @@ class World:
         return sorted(path.stem if kind != "keys" else path.name for path in folder.iterdir())
 
     def name_of(self, entity: str) -> str:
-        """The name the home has for the entity with id `entity`, or the
-        first eight digits of the id if it has none."""
+        """The name the home has for the entity with id `entity`.
+
+        An entity that the home has no name for was made elsewhere. If a
+        place that this world has read carries its founding record, it goes
+        by the name its maker gave it, a tilde and the first eight digits of
+        its id: `bob~5243eae7`. The name is the maker's word and anybody may
+        choose the same one, so the digits are what tells two entities
+        apart; more are shown if eight would not. With no record at hand it
+        goes by the digits alone."""
         for name in self.names("entities"):
             if self.entity(name).entity_id() == entity:
                 return name
-        return entity[:8]
+        for name in self.names("places"):
+            if self.place(name).place_id == entity:
+                return name
+        record = self._records.get(entity)
+        if record is None:
+            return entity[:DIGITS]
+        digits = DIGITS
+        while digits < len(entity) and any(
+                other != entity and theirs.name == record.name
+                and other.startswith(entity[:digits])
+                for other, theirs in self._records.items()):
+            digits += DIGITS
+        return f"{record.name}{TILDE}{entity[:digits]}"
+
+    def name_as(self, spelt: str, name: str | None = None) -> str:
+        """Give the entity `spelt`, which was made elsewhere, a name in this
+        home: `name`, or else the name its maker gave it. From then on the
+        home knows it by that name. Returns the name."""
+        entity, record = self._met(spelt)
+        for known in self.names("entities"):
+            if self.entity(known).entity_id() == entity:
+                raise WorldError(f"this home knows that entity as {known} already")
+        name = record.founding.name if name is None else name
+        if not is_name(name):
+            raise WorldError(f"{name!r} is not a name: use lower-case letters, digits "
+                             f"and hyphens, starting with a letter")
+        self._free(name)
+        self._save("entities", name, {"founding": record.founding.to_json(),
+                                      "owner": record.owner})
+        return name
 
     def signer(self, name: str) -> Signer:
         """The key that the home keeps under `name`."""
@@ -185,7 +243,9 @@ class World:
 
     def state(self, place: str) -> State:
         """The place as it stands."""
-        return replay(self.place(place), self.events(place))
+        state = replay(self.place(place), self.events(place))
+        self._records.update(state.records)
+        return state
 
     def filed(self, *places: str) -> Filed:
         """The present facts of `places` as one store."""
@@ -276,6 +336,25 @@ class World:
         return there
 
     # --- inside ---------------------------------------------------------------
+
+    def _met(self, spelt: str) -> tuple[str, Entity]:
+        """The id of the one entity that `spelt` names, and what a place of
+        this home knows of it. `spelt` is the name its maker gave it, a
+        tilde and the first digits of its id."""
+        name, _, digits = spelt.partition(TILDE)
+        if not name or not digits or not is_id(digits.ljust(64, "0")):
+            raise WorldError(f"{spelt!r} is not a name: an entity that was made elsewhere "
+                             f"is spelt like bob{TILDE}5243eae7")
+        found: dict[str, Entity] = {}
+        for place in self._readable():
+            for entity, record in self.state(place).known.items():
+                if record.founding.name == name and entity.startswith(digits):
+                    found.setdefault(entity, record)
+        if not found:
+            raise WorldError(f"no place that this home knows has an entity called {spelt}")
+        if len(found) > 1:
+            raise WorldError(f"{spelt} fits {len(found)} entities: give more digits of the id")
+        return next(iter(found.items()))
 
     def _would_count(self, who: str, place: str, op: Op) -> None:
         founding = self.place(place)
