@@ -3,7 +3,7 @@
 import dataclasses
 
 import pytest
-from cast import ALICE, ALICE_KEY, BENCH, BOB, BOB_KEY, HALL, KETTLE, founded, key, person
+from cast import ALICE, ALICE_KEY, BENCH, BOB, BOB_KEY, HALL, KETTLE, LAMP, founded, key, person
 from recordstore import MemoryBytesStore, RecordStore
 from ucomm.envelope import EventKind
 from ucomm.signing import verify_envelope
@@ -98,6 +98,35 @@ def test_an_event_points_at_a_refused_event_of_one_who_matters() -> None:
     lamp = scene.write(ALICE_KEY, HALL, events.make(KETTLE.__class__(
         maker=ALICE.maker, name="lamp"), owner=ALICE.entity_id()))
     assert moved.event_hash() in lamp.refs
+
+
+def test_a_copy_built_by_hand_changes_nothing_that_an_event_points_at() -> None:
+    """A copy of Bob's newest event with a named constant for its author,
+    or for its number, has the hash of the real event. The replay leaves
+    it out. Handed to Alice before the real event, it must not take that
+    event's place when she chooses what to point at, nor stop her."""
+    import enum
+
+    scene = a_guest()
+    newest = scene.write(BOB_KEY, HALL, events.make(KETTLE, owner=BOB.entity_id()))
+    read = scene.events(HALL)
+    alice, word = scene.author(ALICE_KEY), events.make(LAMP, owner=ALICE.entity_id())
+    plain = alice.draft(HALL, word, read)
+    assert newest.event_hash() in plain.refs
+
+    class Who(enum.Enum):
+        BOB = newest.author
+
+    class Number(enum.Enum):
+        SAME = newest.seq
+
+    as_bytes = tuple(bytes.fromhex(ref) for ref in newest.refs)
+    for copy in (dataclasses.replace(newest, author=Who.BOB),
+                 dataclasses.replace(newest, seq=Number.SAME),
+                 dataclasses.replace(newest, refs=as_bytes)):
+        assert copy.event_hash() == newest.event_hash()
+        assert alice.draft(HALL, word, [copy, *read]).refs == plain.refs
+        assert alice.draft(HALL, word, [*read, copy]).refs == plain.refs
 
 
 def test_a_strangers_event_cannot_hide_the_newest_of_one_who_matters() -> None:
