@@ -143,7 +143,8 @@ and fetches nothing.
 `swarmverse porthole hall --out world.json` writes a place measured in
 metres as a world file for [porthole](https://github.com/petfold/porthole),
 which shows a world in three dimensions. porthole's loader reads the
-file; it has not been shown there in a browser yet.
+file, and porthole has drawn it in a desktop browser. It has not been
+tried on a phone.
 
 ## Running the checks
 

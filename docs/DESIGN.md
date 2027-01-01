@@ -1039,7 +1039,14 @@ a metre thick, since the state does not say how tall it is. The visitor
 starts south of everything and looks north. The shape was read from
 porthole's loader. That loader, `loadWorld` in porthole's
 `src/world/manifest.ts` at commit `2036525`, reads such a file when it is
-run in node. The file has not yet been shown by porthole in a browser.
+run in node. On 1 January 2027 porthole itself, at commit `19dab42` and
+served from a copy on the same machine, loaded the hall's file in a
+headless Chromium through its `world` parameter and drew the boxes, with
+no error in its console. That browser has no motion sensors, so porthole
+fell back to dragging, and it starts there by looking above the horizon:
+the two boxes that have a height stood in view, and the ground with the
+footprints was a strip at the lower edge. The world has not been tried
+on a phone, which is what porthole is for.
 
 ### 7.12 What the first version leaves out
 

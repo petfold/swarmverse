@@ -27,8 +27,9 @@ Last updated 1 January 2027.
       an H3 cell to a rectangle are built in memory. The first Earth is
       Peter's to found.
 - [ ] **M4: in the browser.** A page and a world file for porthole can be
-      written, and porthole's loader reads the file. Nothing is on Swarm,
-      tried in the Freedom browser, or shown by porthole.
+      written, and porthole has drawn the file in a desktop browser.
+      Nothing is on Swarm, tried in the Freedom browser, or tried on a
+      phone.
 - [ ] **Later.** Nothing is decided, so there is nothing to tick
       (DESIGN.md §15).
 
@@ -251,5 +252,8 @@ The steps follow D27.
 - [ ] A page of the world in the Freedom browser.
 - [x] A place measured in metres written as porthole's `world.json`:
       `swarmverse porthole` (§7.11). porthole's loader reads the file in
-      node. It has not been shown by porthole in a browser.
-- [ ] porthole as the 3D view of a place that has a local frame.
+      node, and on 1 January 2027 porthole drew it in a headless desktop
+      browser.
+- [ ] porthole as the 3D view of a place that has a local frame. Still
+      to do: try it on a phone, and put the file where porthole can
+      fetch it.
