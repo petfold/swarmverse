@@ -11,9 +11,9 @@ what stays open. On 1 January 2027 a review by another reader named two
 more faults. A rule that Peter agreed to mends one (D30). The other
 stays, and §11 puts the questions that the review and Peter's remarks of
 that day raise. The night after, a third reader was set to break that
-rule as built. The order held. Six faults around it are mended, and
-§7.12 lists what stays. Until 24 December 2026 the project was called
-"metaswarm" (D28).
+rule as built, and a fourth to break the mends. The order held. Ten
+faults around it are mended, and §7.12 lists what stays. Until 24
+December 2026 the project was called "metaswarm" (D28).
 
 Each section says how firm it is:
 
@@ -867,7 +867,8 @@ out. And the removal names a number.
   They find their author with no standing and do nothing, for as long
   as the author is out. If the owner lets the author back in, they count
   from then on. So the command line never names such a number unasked:
-  it names the last event that the owner has read.
+  it names the last event that the owner has read, and the removal
+  points at that event, though a stranger may have signed it (§9).
 - **The owner's own key cannot be shut out.**
 
 Two costs are known. An author who signs two events with one number is
@@ -1096,6 +1097,26 @@ These are limits of what is built, not decisions.
     built by hand could carry an event's bytes as text, keep its hash,
     and stand in for it.
 
+  A fourth reader was then set to break these mends. It found five more
+  points. Four are mended, each with a test, and the search found
+  nothing new on 660 histories afterwards.
+  - *A yes to a request whose past is unread* (§9). The yes pointed at
+    the request all the same. The command line wrote no such yes, but
+    the library under it kept one, and every later event of the owner's
+    then had an unread event in its past. A yes now points at its
+    request only if its author has read all of the request's past.
+  - *The removal of a stranger* (§7.7). The removal named the stranger's
+    last event and did not point at it. An event that the owner had read
+    and refused then counted after the owner's next word for that key.
+    A removal now points at the newest event that its author has read of
+    the key it removes.
+  - *Time.* To choose its pointers an author asked of each key whether
+    it matters, and each answer went over everything inside. One pass
+    now finds all who matter.
+  - *Envelopes built by hand.* More values than hex text are written as
+    a real event's are. The replay now takes a field only if it holds a
+    value of the plain type itself.
+
   These stay.
   - A steward whom nobody removed can undo his own yes in a second way,
     with no twin. A thing that names his key is removed, and the removal
@@ -1112,6 +1133,16 @@ These are limits of what is built, not decisions.
     (`tests/test_owners_clock.py`).
   - One event that points at nothing spoils its author's log for good
     (§7.7).
+  - One thing let in can make many keys matter. Every owner above a
+    thing signs for it. The fourth reader let in one thing under a chain
+    of three hundred helpers, each owned by the next. With one yes three
+    hundred keys mattered, and the owner's next event carried a pointer
+    for each that had signed something: 19 kilobytes of pointers.
+    Nothing bounds such a chain yet.
+  - The replay asks who matters once for each event whose past is
+    unread, and each answer goes over everything inside. In a place
+    with two thousand things, two thousand such events of a stranger's
+    turn a replay of two and a half seconds into one of seven.
 - **Swarm.** The logs lie in memory or in a directory. Nothing is
   uploaded, and no key is kept safely.
 - **Replay from the first event, every time.** A reader keeps no state
@@ -1271,7 +1302,7 @@ refuses her word, where a reader of both logs counts it. Her word points
 at Bob's making, so the first reader sees that it lacks an event, and
 says so.
 
-**What an honest event points at.** Four things.
+**What an honest event points at.** Five things.
 
 - The author's own event before it.
 - Of everyone who matters in the place, the newest event whose whole
@@ -1281,7 +1312,11 @@ says so.
   event points at, as far as room is left. These two kinds share
   thirty-two pointers, and only those who matter may take more.
 - For a yes, the request it answers; and the making of the entity that
-  it names, if that making's own past is read.
+  it names. Each only if the author has read its whole past.
+- For a removal of one who acts, the newest event that the author has
+  read of the key it removes, though that key may be a stranger's. The
+  number that the removal names is then never above what the removal
+  has in its past (§7.7).
 
 The second kind is how an author says what it has read, and the owner's
 log orders the place by that (§7.5). Until 1 January 2027 an honest
@@ -1301,6 +1336,14 @@ whose own past is unread: a yes does not count while that is so of its
 request, nor a role while it is so of the entity's making. A stranger
 can sign a making that points at nothing, and the owner's word about
 that stranger would otherwise be unsure for good.
+
+Nor does an honest event point at such an event. Until 1 January 2027 a
+yes pointed at its request whatever the request pointed at. An owner who
+answered a request that pointed at nothing then had an unread event in
+the past of every later event of the owner's log. Honest guests stopped
+pointing at the owner's newest events, and a guest who was removed and
+let back in stayed shut out. Now the yes comes before such a request
+and finds none (§7.12).
 
 A place that nobody founded files nothing. If its reader could not read
 all of it, the store files the place alone, marked as in doubt, with what

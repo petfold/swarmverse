@@ -16,11 +16,12 @@ Last updated 1 January 2027.
 - [ ] **M1: one world in memory.** Built on 25 December 2026, then
       attacked by a second reader and mended. A review of 1 January 2027
       named two more faults: one is mended (D30) and one stays (§7.12).
-      The night after, a third reader attacked D30 as built: the order
-      held, and six faults around it are mended. The choices made in
-      building and mending are proposals (DESIGN.md §7.3 to §7.12). Two
-      boxes are open: a "place" profile in ucomm, which lies in another
-      repository, and the points that the reviews left open.
+      The night after, a third reader attacked D30 as built and a
+      fourth attacked the mends: the order held, and ten faults around
+      it are mended. The choices made in building and mending are
+      proposals (DESIGN.md §7.3 to §7.12). Two boxes are open: a "place"
+      profile in ucomm, which lies in another repository, and the points
+      that the reviews left open.
 - [ ] **M2: on Swarm.** One box is built in memory. The rest waits for a
       postage batch that Peter names.
 - [ ] **M3: the Earth layer.** The Earth's frame, plots and the rule from
@@ -179,11 +180,18 @@ state (§9).
       removal names (§7.7), an error that stopped the replay, a slow
       walk, and an envelope that stood in for another event. §7.12
       lists what stays.
+- [x] A fourth reader set to break those mends, the same night. It found
+      five more points. Four are mended, each in a commit with a test: a
+      yes to a request whose past is unread (§9), the removal of a
+      stranger (§7.7), the time to choose what an event points at, and
+      more envelopes built by hand. The fifth stays (§7.12): one thing
+      let in can make many keys matter.
 - [ ] The points that the reviews left open (§7.12): what others sign
       between two events of the owner's, a fork or a late-falling
       removal that undoes what others built on an event (Q15), a log
-      that lapses (Q16, Q17), and whether a helper needs the owner's yes
-      for itself. They wait for Peter's word.
+      that lapses (Q16, Q17), whether a helper needs the owner's yes
+      for itself, and how long a chain of owners above one thing may be.
+      They wait for Peter's word.
 
 ## M2: on Swarm
 
